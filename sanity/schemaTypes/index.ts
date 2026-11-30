@@ -89,6 +89,7 @@ import { buildPage } from "./documents/buildPage";
 import { leadershipPage } from "./documents/leadershipPage";
 import { testimonial } from "./documents/testimonial";
 import { blogsPage } from "./documents/blogsPage";
+import { podcastPage } from "./documents/podcastPage";
 import { aboutPage } from "./documents/aboutPage";
 import { homePage } from "./documents/homePage";
 import { siteSettings } from "./documents/siteSettings";
@@ -105,6 +106,7 @@ export const schemaTypes: SchemaTypeDefinition[] = [
   leadershipPage,
   testimonial,
   blogsPage,
+  podcastPage,
   aboutPage,
   siteSettings,
   // sections

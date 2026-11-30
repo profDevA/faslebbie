@@ -2,6 +2,7 @@ import "server-only";
 
 import type { FilteredResponseQueryOptions } from "next-sanity";
 import { buildFromSanity } from "@/lib/buildFromSanity";
+import { podcastPageOn } from "@/lib/podcast";
 import { teachingFromSanity } from "@/lib/teachingFromSanity";
 import { client } from "./client";
 import { resolveSanityImages } from "./image";
@@ -13,6 +14,7 @@ import {
   CATEGORIES_QUERY,
   HOME_PAGE_QUERY,
   LEADERSHIP_PAGE_QUERY,
+  PODCAST_PAGE_QUERY,
   RESEARCH_PAGE_QUERY,
   SITE_SETTINGS_QUERY,
   SITEMAP_STUDIES_QUERY,
@@ -27,6 +29,7 @@ import type {
   SanityBuildPage,
   SanityHomePage,
   SanityLeadershipPage,
+  SanityPodcastPage,
   SanityResearchPage,
   SanitySiteSettings,
   SanityTeachingPage,
@@ -147,6 +150,20 @@ export async function getBlogsPage(): Promise<SanityBlogsPage | null> {
     {},
     { next: { revalidate: 60, tags: ["blogsPage"] } },
   );
+}
+
+export async function getPodcastPage(): Promise<SanityPodcastPage | null> {
+  return fetchResolved<SanityPodcastPage>(
+    PODCAST_PAGE_QUERY,
+    {},
+    { next: { revalidate: 60, tags: ["podcastPage"] } },
+  );
+}
+
+/** Studio "Show podcast page" (podcastPageOn). Same fetch as the page, so the
+ *  Media card, the page routes and the sitemap always agree. */
+export async function getPodcastPageOn(): Promise<boolean> {
+  return podcastPageOn(await getPodcastPage());
 }
 
 export async function getTestimonials(): Promise<SanityTestimonial[]> {

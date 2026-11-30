@@ -71,4 +71,9 @@ export const structure: StructureResolver = (S, context) =>
         .title("Blogs & Media Page")
         .id("blogsPage")
         .child(S.document().schemaType("blogsPage").documentId("blogsPage")),
+      // Under Blogs & Media: /blogs/media/design-again-podcast (Nov 30).
+      S.listItem()
+        .title("Design Again Podcast")
+        .id("podcastPage")
+        .child(S.document().schemaType("podcastPage").documentId("podcastPage")),
     ]);

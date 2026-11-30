@@ -1,9 +1,11 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useLayoutEffect, useRef } from "react";
 import type { MediaFeatured, MediaItem } from "@/lib/blogs";
 import { STICKY_UNDER_NAV } from "@/lib/navLayout";
+import { PODCAST_PATH } from "@/lib/podcast";
 import { hiResUrl } from "@/sanity/image";
 
 const DEFAULT_HERO = "/media/design-again-hero.png";
@@ -243,7 +245,8 @@ function FeaturedCard({
   onClick,
 }: {
   featured: MediaFeatured;
-  onClick: () => void;
+  /** Studio "Show podcast page" off: opens the "Coming Soon" popup. */
+  onClick?: () => void;
 }) {
   const heroSrc =
     hiResUrl(featured.heroImage?.trim(), HERO_DISPLAY_W) || DEFAULT_HERO;
@@ -259,13 +262,11 @@ function FeaturedCard({
   // and the text block is the panel's last row, sticky 54 px above the window
   // bottom; once the panel locks under the nav it rests 54 px above the
   // panel's own bottom, as before. CSS only.
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      data-cursor="hover"
-      className={`group flex w-full flex-col gap-2.5 text-left lg:justify-end lg:gap-0 ${FEATURED_PANEL_DESKTOP}`}
-    >
+  // Studio "Show podcast page" (Nov 30): on = a link to the podcast page;
+  // off = the button that opens the "Coming Soon" popup (onClick), as before.
+  const className = `group flex w-full flex-col gap-2.5 text-left lg:justify-end lg:gap-0 ${FEATURED_PANEL_DESKTOP}`;
+  const content = (
+    <>
       <div className="relative aspect-[390/374] w-full overflow-hidden bg-[#d9d9d9] lg:absolute lg:inset-0 lg:aspect-auto">
         <Image
           src={heroSrc}
@@ -294,7 +295,16 @@ function FeaturedCard({
           </p>
         ) : null}
       </div>
+    </>
+  );
+  return onClick ? (
+    <button type="button" onClick={onClick} data-cursor="hover" className={className}>
+      {content}
     </button>
+  ) : (
+    <Link href={PODCAST_PATH} data-cursor="hover" className={className}>
+      {content}
+    </Link>
   );
 }
 
@@ -314,7 +324,9 @@ export default function MediaBody({
 }: {
   featured: MediaFeatured | null;
   talks: MediaItem[];
-  onOpenFeatured: () => void;
+  /** Studio "Show podcast page" off: the card opens the "Coming Soon" popup.
+   *  Undefined (on): the card links to the podcast page. */
+  onOpenFeatured?: () => void;
   onOpenTalk: (talkIndex: number) => void;
   /** See More open — held by the page, because closing a talk popup
    *  remounts this list and would fold it back to the first rows. */

@@ -730,3 +730,48 @@ export interface SanityBlogsPage {
   media?: SanityMediaEntry[];
   seo?: SanityPageSeo;
 }
+
+/** Design Again podcast page (PODCAST_PAGE_QUERY; images resolved to URLs). */
+export interface SanityPodcastPage {
+  /** "Show podcast page" — only `true` turns the page on (podcastPageOn). */
+  showPage?: boolean | null;
+  heroImage?: string | null;
+  heroLogo?: string | null;
+  tagline?: string;
+  episodes?: {
+    _key?: string;
+    number?: number;
+    title?: string;
+    kind?: "video" | "audio";
+    duration?: string;
+    guests?: { name?: string; role?: string; photo?: string | null }[];
+    about?: string;
+    videoUrl?: string;
+    audioFile?: string | null;
+    audioUrl?: string;
+  }[];
+  articles?: {
+    _key?: string;
+    title?: string;
+    excerpt?: string;
+    author?: string;
+    date?: string;
+    thumbnail?: string | null;
+    url?: string;
+  }[];
+  articlesEmpty?: { title?: string; body?: string; followLabel?: string; followUrl?: string } | null;
+  about?: { title?: string; image?: string | null; body?: string } | null;
+  patternImage?: string | null;
+  hosts?: {
+    _key?: string;
+    label?: string;
+    name?: string;
+    role?: string;
+    photo?: string | null;
+    bio?: string;
+  }[];
+  showSponsors?: boolean;
+  sponsorsHeading?: string;
+  sponsors?: { _key?: string; name?: string; logo?: string | null; url?: string }[];
+  closing?: { heading?: string; body?: string; contactLabel?: string; playLabel?: string } | null;
+}

@@ -3,12 +3,18 @@ import type { MetadataRoute } from "next";
 import { mediaFeaturedSlug } from "@/lib/blogs";
 import { blogsFromSanity } from "@/lib/blogsFromSanity";
 import { buildFromSanity } from "@/lib/buildFromSanity";
+import {
+  PODCAST_TAB_PATHS,
+  podcastFromSanity,
+  podcastHasAbout,
+  podcastPageOn,
+} from "@/lib/podcast";
 import { teachingFromSanity } from "@/lib/teachingFromSanity";
 import { STUDENT_PROJECTS_PATH, studentProjectPath } from "@/lib/teachingPaths";
 import { researchSectionOrder } from "@/lib/research";
 import { researchFromSanity } from "@/lib/researchFromSanity";
 import { SITE_URL } from "@/lib/siteUrl";
-import { getBlogsPage, getBuildPage, getResearchPage, getSitemapStudies, getTeachingPage } from "@/sanity/fetch";
+import { getBlogsPage, getBuildPage, getPodcastPage, getResearchPage, getSitemapStudies, getTeachingPage } from "@/sanity/fetch";
 
 // /sitemap.xml — every page and every popup address, so search engines can
 // find them (Fas, Nov 16 evening: "there's no URL for them so no one can find
@@ -26,12 +32,13 @@ export const revalidate = 60;
 const url = (path: string) => `${SITE_URL}${path}`;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [studies, blogsPage, researchPage, buildPage, teachingPage] = await Promise.all([
+  const [studies, blogsPage, researchPage, buildPage, teachingPage, podcastPage] = await Promise.all([
     getSitemapStudies(),
     getBlogsPage(),
     getResearchPage(),
     getBuildPage(),
     getTeachingPage(),
+    getPodcastPage(),
   ]);
   const blogs = blogsFromSanity(blogsPage);
   const research = researchFromSanity(researchPage);
@@ -92,8 +99,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
+  // Studio "Show podcast page" off: the featured podcast's "Coming Soon" popup
+  // address (its title slug) is listed with the talks, as before Nov 30. On:
+  // the podcast page's own addresses below instead.
+  const podcastOn = podcastPageOn(podcastPage);
   const media = [
-    ...(blogs.mediaFeatured ? [mediaFeaturedSlug(blogs.mediaFeatured)] : []),
+    ...(blogs.mediaFeatured && !podcastOn ? [mediaFeaturedSlug(blogs.mediaFeatured)] : []),
     ...blogs.media.map((m) => m.slug),
   ]
     .filter(Boolean)
@@ -103,5 +114,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.5,
     }));
 
-  return [...pages, ...buildProjects, ...studentProjects, ...researchSections, ...notes, ...caseStudies, ...posts, ...media];
+  // Design Again podcast page (Nov 30), once switched on: Episodes always;
+  // Articles / About only once they have content (an empty About is a 404,
+  // empty Articles is the "No articles yet" screen).
+  const podcastData = podcastFromSanity(podcastPage, blogs.mediaFeatured);
+  const podcast = podcastOn
+    ? [
+        { url: url(PODCAST_TAB_PATHS.episodes), changeFrequency: "weekly" as const, priority: 0.6 },
+        ...(podcastData.articles.length
+          ? [{ url: url(PODCAST_TAB_PATHS.articles), changeFrequency: "monthly" as const, priority: 0.5 }]
+          : []),
+        ...(podcastHasAbout(podcastData)
+          ? [{ url: url(PODCAST_TAB_PATHS.about), changeFrequency: "yearly" as const, priority: 0.5 }]
+          : []),
+      ]
+    : [];
+
+  return [...pages, ...buildProjects, ...studentProjects, ...researchSections, ...notes, ...caseStudies, ...posts, ...podcast, ...media];
 }

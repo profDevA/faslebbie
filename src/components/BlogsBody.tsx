@@ -28,6 +28,7 @@ export default function BlogsBody({
   publications,
   viewFromUrl = null,
   initialMediaId = null,
+  podcastPageOn = false,
 }: {
   posts: BlogPost[];
   mediaFeatured: MediaFeatured | null;
@@ -36,6 +37,8 @@ export default function BlogsBody({
   viewFromUrl?: string | null;
   /** /blogs/media/<slug> — opens on .media with that popup up (Nov 17). */
   initialMediaId?: string | null;
+  /** Studio "Show podcast page" (Nov 30, read on the server). */
+  podcastPageOn?: boolean;
 }) {
   const [tab, setTab] = usePersistedView<Tab>(
     TABS,
@@ -45,12 +48,16 @@ export default function BlogsBody({
   );
   // Each media popup has an address: /blogs/media/<talk slug> (the featured
   // podcast uses its title slug). Closing returns to /blogs?view=media.
+  // Podcast page on (Nov 30): the featured podcast is its own page
+  // (/blogs/media/design-again-podcast, linked from its card), so it leaves
+  // the carousel. Off: its "Coming Soon" popup is the carousel's first item.
+  const popupFeatured = podcastPageOn ? null : mediaFeatured;
   const mediaIds = useMemo(
     () => [
-      ...(mediaFeatured ? [mediaFeaturedSlug(mediaFeatured)] : []),
+      ...(popupFeatured ? [mediaFeaturedSlug(popupFeatured)] : []),
       ...media.map((m) => m.slug),
     ],
-    [mediaFeatured, media],
+    [popupFeatured, media],
   );
   const {
     openId: openMediaId,
@@ -147,10 +154,12 @@ export default function BlogsBody({
               <MediaBody
                 featured={mediaFeatured}
                 talks={media}
-                onOpenFeatured={() => setOpenMediaCarousel(0)}
+                onOpenFeatured={
+                  popupFeatured ? () => setOpenMediaCarousel(0) : undefined
+                }
                 onOpenTalk={(talkIndex) =>
                   setOpenMediaCarousel(
-                    (mediaFeatured ? 1 : 0) + talkIndex,
+                    (popupFeatured ? 1 : 0) + talkIndex,
                   )
                 }
                 expanded={mediaExpanded}
@@ -165,7 +174,7 @@ export default function BlogsBody({
 
       <MediaPopup
         index={openMediaCarousel}
-        featured={mediaFeatured}
+        featured={popupFeatured}
         talks={media}
         onNavigate={(i) => {
           const id = mediaIds[i];

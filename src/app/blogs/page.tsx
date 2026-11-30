@@ -3,7 +3,7 @@ import Nav from "@/components/Nav";
 import BlogsBody from "@/components/BlogsBody";
 import { blogsFromSanity } from "@/lib/blogsFromSanity";
 import { pageMetadataFromSanity } from "@/lib/pageMetadata";
-import { getBlogsPage, getSiteSettings } from "@/sanity/fetch";
+import { getBlogsPage, getPodcastPageOn, getSiteSettings } from "@/sanity/fetch";
 
 // Blogs & Media (Figma 2627-4448 / 2729-2736 / 308-4566). Three tabs —
 // ".blogs" (writing list), ".publications" (articles, books, journals; was ".words"), ".media" (talks grid).
@@ -26,7 +26,7 @@ export default async function BlogsPage({
   searchParams: Promise<{ view?: string }>;
 }) {
   const { view: viewFromUrl } = await searchParams;
-  const blogsPage = await getBlogsPage();
+  const [blogsPage, podcastPageOn] = await Promise.all([getBlogsPage(), getPodcastPageOn()]);
   const { posts, mediaFeatured, media, publications } = blogsFromSanity(blogsPage);
   return (
     <>
@@ -37,6 +37,7 @@ export default async function BlogsPage({
         media={media}
         publications={publications}
         viewFromUrl={viewFromUrl ?? null}
+        podcastPageOn={podcastPageOn}
       />
     </>
   );
