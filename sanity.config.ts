@@ -4,6 +4,7 @@ import { visionTool } from "@sanity/vision";
 import { colorInput } from "@sanity/color-input";
 
 import { schemaTypes } from "./sanity/schemaTypes";
+import { analyticsTool } from "./sanity/components/AnalyticsTool";
 import { structure } from "./src/sanity/structure";
 import { apiVersion, dataset, projectId } from "./src/sanity/env";
 
@@ -20,4 +21,6 @@ export default defineConfig({
     visionTool({ defaultApiVersion: apiVersion }),
     colorInput(),
   ],
+  // After the plugin tools (Structure, Vision). Report URL: Site Settings → Analytics.
+  tools: (prev) => [...prev, analyticsTool],
 });

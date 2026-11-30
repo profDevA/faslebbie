@@ -1,7 +1,13 @@
 import { defineField, defineType } from "sanity";
 
+/** Report embed hosts for the Studio Analytics tab (Google renamed Looker Studio to Data Studio). */
+export const ANALYTICS_EMBED_PREFIXES = [
+  "https://datastudio.google.com/embed/",
+  "https://lookerstudio.google.com/embed/",
+] as const;
+
 // Site Settings: brand (logo + portrait), nav, contact drawer, intro video
-// card, SEO / share.
+// card, SEO / share, Studio analytics report.
 export const siteSettings = defineType({
   name: "siteSettings",
   title: "Site Settings",
@@ -13,6 +19,7 @@ export const siteSettings = defineType({
     { name: "access", title: "Access" },
     { name: "introCard", title: "Intro video card" },
     { name: "seo", title: "SEO / Share" },
+    { name: "analytics", title: "Analytics" },
   ],
   fields: [
     defineField({
@@ -255,6 +262,23 @@ export const siteSettings = defineType({
       type: "string",
       group: "seo",
       initialValue: "Fas Lebbie",
+    }),
+
+    // --- Analytics (Fas, Nov 29 call). Studio only: the website never reads it. ---
+    defineField({
+      name: "analyticsReportUrl",
+      title: "Analytics report (Data Studio / Looker Studio embed URL)",
+      type: "url",
+      group: "analytics",
+      description:
+        "Data Studio / Looker Studio → File → Embed report → Enable embedding → copy the Embed URL (starts with https://datastudio.google.com/embed/… or https://lookerstudio.google.com/embed/…). Shown in the Analytics tab.",
+      validation: (rule) =>
+        rule.uri({ scheme: ["https"] }).custom((value) => {
+          if (!value) return true;
+          return ANALYTICS_EMBED_PREFIXES.some((p) => value.startsWith(p))
+            ? true
+            : "Must start with https://datastudio.google.com/embed/ or https://lookerstudio.google.com/embed/";
+        }),
     }),
   ],
   preview: { prepare: () => ({ title: "Site Settings" }) },
