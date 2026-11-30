@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./fonts/reckless-neue.css";
 import "./globals.css";
 import DotCursor from "@/components/DotCursor";
+import GoogleTag from "@/components/GoogleTag";
 import IntroVideoCard from "@/components/IntroVideoCard";
 import { SiteProvider } from "@/components/SiteProvider";
 import { siteFromSanity } from "@/lib/siteFromSanity";
@@ -60,6 +61,8 @@ export default async function RootLayout({
           {/* In the root layout so it survives client-side navigation. */}
           <IntroVideoCard card={site.introCard} />
         </SiteProvider>
+        {/* GA4: faslebbie.com only, never /studio (checks inside). */}
+        <GoogleTag />
       </body>
     </html>
   );
