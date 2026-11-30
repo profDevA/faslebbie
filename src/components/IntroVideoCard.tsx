@@ -25,12 +25,14 @@ import type { IntroCardData } from "@/lib/siteFromSanity";
 
 /** How long after the page loads the card appears. */
 const INTRO_CARD_DELAY_MS = 2500;
-/** Set by ✕ — the card stays closed for the rest of the session (this tab). */
+/** Set by ✕: the card stays closed in this browser, across tabs and later
+ *  visits, like a promotion pop-up (Fas's doc note, Nov 29 call; Xian chose
+ *  per browser Nov 30). A new browser or cleared site data shows it again. */
 const CLOSED_KEY = "intro-card-closed";
 
 function readClosed(): boolean {
   try {
-    return sessionStorage.getItem(CLOSED_KEY) === "1";
+    return localStorage.getItem(CLOSED_KEY) === "1";
   } catch {
     return false;
   }
@@ -130,7 +132,7 @@ export default function IntroVideoCard({ card }: { card: IntroCardData | null })
   const close = () => {
     videoRef.current?.pause();
     try {
-      sessionStorage.setItem(CLOSED_KEY, "1");
+      localStorage.setItem(CLOSED_KEY, "1");
     } catch {
       /* private mode: closes for this page view only */
     }
