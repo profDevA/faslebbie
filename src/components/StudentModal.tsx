@@ -90,7 +90,7 @@ function Carousel({ project }: { project: StudentProject }) {
           Student Projects
         </p>
         <h2 className="font-grotesk text-[28px] font-normal leading-[1.12] tracking-[-0.35px] lg:text-[50px] lg:leading-[1.09] lg:tracking-[-0.55px]">
-          {project.title}:
+          {project.title}
         </h2>
         {project.headline ? (
           <p className="max-w-[282px] font-grotesk text-[15px] font-semibold leading-snug tracking-[0.5px] lg:max-w-[406px] lg:text-[16px] lg:font-bold lg:leading-[1.2] lg:tracking-[1px]">
@@ -172,15 +172,20 @@ export default function StudentModal({
       ]}
       bodyClassName="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto max-lg:!px-0 lg:grid-cols-2 lg:overflow-hidden"
       footer={
+        // "Previous Project / Next Project" on student projects only (Fas, Nov 29
+        // call); every other popup keeps "Previous / Next".
         projects.length > 1 ? (
           <div className="flex w-full max-w-[620px] items-center justify-between gap-2">
             <PopupPagerButton
               onClick={() => goStudent(-1)}
             >
-              {"< Previous"}
+              {"< Previous Project"}
             </PopupPagerButton>
+            {/* Dots hidden below 640 (Nov 29): beside the longer labels they
+                were clipped on phones (fit only from ~415 px). The image
+                slider keeps its own dots. */}
             <PopupDots
-              className="flex min-w-0 flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="hidden min-w-0 flex-nowrap overflow-x-auto [scrollbar-width:none] sm:flex [&::-webkit-scrollbar]:hidden"
               count={projects.length}
               active={index}
               onSelect={(i) => onNavigate(projects[i].id)}
@@ -189,7 +194,7 @@ export default function StudentModal({
             <PopupPagerButton
               onClick={() => goStudent(1)}
             >
-              {"Next >"}
+              {"Next Project >"}
             </PopupPagerButton>
           </div>
         ) : undefined
