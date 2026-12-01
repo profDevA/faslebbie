@@ -282,7 +282,11 @@ function FeaturedCard({
         </span>
       </div>
       <div className="flex w-full flex-col gap-2 capitalize not-italic lg:sticky lg:bottom-[54px] lg:mx-[27px] lg:mb-[54px] lg:w-auto lg:max-w-[min(32vw,460px)] lg:gap-[15px]">
-        <p className={`text-[14px] font-normal leading-[0.91] text-black ${MEDIA_TITLE} lg:text-[18px] lg:leading-[1.35] lg:text-white`}>
+        {/* Desktop: the title sits on the art, so it stays white on hover (the
+            red hover made it unreadable on the red podcast art — Fas, Nov 30
+            team call; Israel's Nov 30 Media frames keep it white). Phones keep
+            the red hover under the art. */}
+        <p className={`text-[14px] font-normal leading-[0.91] text-black ${MEDIA_TITLE} lg:text-[18px] lg:leading-[1.35] lg:text-white lg:group-hover:text-white`}>
           {featured.title}
         </p>
         {featured.listingBlurb ? (

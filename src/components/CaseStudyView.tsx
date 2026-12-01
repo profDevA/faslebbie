@@ -5193,12 +5193,22 @@ function StatsBlock({
 }) {
   const items = s.items ?? []
   const [lg, setLg] = useState(false)
+  /** ≥ 1280: the wider desktop gap (Nov 30 team call). 1024–1279 keep 56. */
+  const [xl, setXl] = useState(false)
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)')
-    const sync = () => setLg(mq.matches)
+    const mqXl = window.matchMedia('(min-width: 1280px)')
+    const sync = () => {
+      setLg(mq.matches)
+      setXl(mqXl.matches)
+    }
     sync()
     mq.addEventListener('change', sync)
-    return () => mq.removeEventListener('change', sync)
+    mqXl.addEventListener('change', sync)
+    return () => {
+      mq.removeEventListener('change', sync)
+      mqXl.removeEventListener('change', sync)
+    }
   }, [])
   if (!items.length) return null
   const metricCols =
@@ -5207,13 +5217,19 @@ function StatsBlock({
     metricCols === 2
       ? Math.min(880, STATS_BAND_DEFAULTS.gridMaxWidth)
       : STATS_BAND_DEFAULTS.gridMaxWidth
-  const metricGap = lg
-    ? typeof s.metricGridGapDesktop === 'number' && s.metricGridGapDesktop >= 0
+  const desktopGap =
+    typeof s.metricGridGapDesktop === 'number' && s.metricGridGapDesktop >= 0
       ? s.metricGridGapDesktop
       : STATS_BAND_DEFAULTS.metricGridGapDesktop
-    : typeof s.metricGridGap === 'number' && s.metricGridGap >= 0
-      ? s.metricGridGap
-      : STATS_BAND_DEFAULTS.metricGridGap
+  // The wider gap is for the 3-number row only (Fas's ask: outer two out,
+  // centre unchanged); 2-number bands keep 56 at every desktop width.
+  const metricGap = xl && metricCols === 3
+    ? desktopGap
+    : lg
+      ? Math.min(desktopGap, STATS_BAND_DEFAULTS.metricGridGapTablet)
+      : typeof s.metricGridGap === 'number' && s.metricGridGap >= 0
+        ? s.metricGridGap
+        : STATS_BAND_DEFAULTS.metricGridGap
   const titleMb = lg
     ? typeof s.titleMarginBottomDesktop === 'number' &&
       s.titleMarginBottomDesktop >= 0

@@ -118,8 +118,14 @@ export const CS_M_MEDIA_GAP = 50;
 export const STATS_BAND_DEFAULTS = {
   /** Mobile — Figma `4551:32024` (65 between stats, 43 under title). */
   metricGridGap: 65,
-  /** Desktop — Figma `4556:38231`. */
-  metricGridGapDesktop: 56,
+  /** Desktop from 1280 (Nov 30 team call: Fas wants the outer two numbers
+   *  further out, centre unchanged; Israel "just 50px" → 56 + 50). Was 56 =
+   *  Figma `4556:38231`. The Studio gap / margin fields aren't in the page
+   *  query (queries.ts statsSection), so these defaults are what renders. */
+  metricGridGapDesktop: 106,
+  /** 1024–1279 keep the Figma 56: the desktop gap is capped at this there,
+   *  so a 106 from Studio doesn't squeeze the iPad / small-laptop columns. */
+  metricGridGapTablet: 56,
   titleMarginBottom: 43,
   titleMarginBottomDesktop: 64,
   bodyMarginBottom: 48,
@@ -128,7 +134,11 @@ export const STATS_BAND_DEFAULTS = {
    *  90 px of ink; Reckless Light 128 gives 90). Was WP 8.5vw regular (85). */
   valueFontSizeMobile: 54,
   valueFontSize: "clamp(60px, 8.9vw, 168px)",
-  gridMaxWidth: 1280,
+  /** 3-number grid cap. Was 1280; 1344 = the whole band at 1440 (1440 − 2 ×
+   *  48 gutter), so the wider gap moves the outer numbers out instead of only
+   *  narrowing the columns (Nov 30). Below 1280 the band is narrower than
+   *  either cap, so nothing changes there. */
+  gridMaxWidth: 1344,
 } as const;
 
 /** §06 Research Artifacts expandable slider. */
