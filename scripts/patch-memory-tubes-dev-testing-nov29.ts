@@ -10,6 +10,16 @@
  * (12 cards + "View Less"). Re-checked Nov 29: ids, positions and the rendered
  * band / expanded frame are identical to the Nov 27 plan.
  *
+ * Nov 30, Israel (Teams): "I've corrected the duplicate photos and cleaned up
+ * the images. Please follow this 12-card order. Show cards 1–6 on the page,
+ * and keep the same sequence for all 12 in the expanded view." ("this 12-card
+ * order" = the expanded frame 32:14190.) Re-exported Nov 30 into
+ * ../exports/memory-tubes-dev-testing-2026-11-30/ (the Nov 29 folder is kept):
+ * same 12 titles in the same order; Generating Curiosity is now node 93:15242
+ * (was 32:14275) and Leveraging Prompt 93:15266 (was 32:14336, which had
+ * Generating Curiosity's photos). The collapsed band's six (32:13744) are now
+ * copies of the expanded frame's first six, so there is one order only.
+ *
  * Adds ONE new section to cs-memory-tubes, reusing the shared Intervention Grid
  * (Design Assist / Miner / Chalk / Editor) — no code change:
  *   - inserted right after Research Artifacts (showcaseGallery ce9559fb01b2),
@@ -27,13 +37,11 @@
  *   - Appearance: band #e3e3db, text #000000 only (like the other grids);
  *     padding / gap left to the shared grid's defaults.
  *
- * Order: `--order=expanded` (default) = Figma's expanded frame 32:14190, the
- * only frame with all 12 cards (the page shows its first 6: The Making, The
- * Thing, The Prompt, Take One, Field Notes - Day 1, Generating Curiosity).
- * `--order=page` = the collapsed band's six first (The Making, The Prompt,
- * The Thing, Take One, Take Two, Generating Curiosity — Figma 32:13744), then
- * the other six in expanded order. The collapsed Take Two reuses Take One's
- * photo, so its card is always the expanded one (32:14319).
+ * Order (Israel, Nov 30): Figma's expanded frame 32:14190, row by row. The
+ * page shows its first 6 (The Making, The Thing, The Prompt, Take One, Field
+ * Notes - Day 1, Generating Curiosity); View All shows all 12 in the same
+ * sequence. The Nov 29 `--order=page` option (the old collapsed order) is
+ * gone: `--order=page` now refuses.
  *
  * Guards: the document must still have exactly the sections pinned below
  * (read Nov 29), no "Development & Testing" / interventionGrid section and no
@@ -45,8 +53,8 @@
  * retries a dropped connection), re-reads again, backs up the whole document
  * to ../exports/sanity-backups/, inserts the section in one patch
  * (`ifRevisionID`), reads back.
- * Options: `-- --order=expanded|page`, `-- --dir=<folder>` (default
- * ../exports/memory-tubes-dev-testing-2026-11-29/).
+ * Options: `-- --dir=<folder>` (default
+ * ../exports/memory-tubes-dev-testing-2026-11-30/).
  * Undo: delete the "Development & Testing" section in Studio (or
  * `unset sections[_key=="<key printed below>"]`); the uploaded assets stay.
  *
@@ -69,9 +77,10 @@ const APPLY = process.argv.includes("--apply");
 const DRY = !APPLY || process.argv.includes("--dry");
 if (APPLY && process.argv.includes("--dry")) throw new Error("pass --dry or --apply, not both");
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
-const DIR = resolve(arg("dir") ?? join(process.cwd(), "..", "exports", "memory-tubes-dev-testing-2026-11-29"));
+const DIR = resolve(arg("dir") ?? join(process.cwd(), "..", "exports", "memory-tubes-dev-testing-2026-11-30"));
 const ORDER = arg("order") ?? "expanded";
-if (ORDER !== "expanded" && ORDER !== "page") throw new Error(`--order=${ORDER}: use expanded or page`);
+if (ORDER !== "expanded")
+  throw new Error(`--order=${ORDER}: only the expanded order exists since Nov 30 (Israel: cards 1–6 on the page, same sequence for all 12)`);
 
 // ---------------------------------------------------------------------------
 
@@ -95,29 +104,24 @@ const PINNED_BEFORE: [key: string, type: string][] = [
 const W = 1168;
 const H = 720;
 
-/** Expanded frame 32:14190, reading order (row by row, left → right). */
+/** Expanded frame 32:14190, reading order (row by row, left → right), re-read Nov 30. */
 const CARDS = [
   { n: "01", node: "32:14195", slug: "the-making", title: "The Making" },
   { n: "02", node: "32:14206", slug: "the-thing", title: "The Thing" },
   { n: "03", node: "32:14226", slug: "the-prompt", title: "The Prompt" },
   { n: "04", node: "32:14242", slug: "take-one", title: "Take One" },
   { n: "05", node: "32:14260", slug: "field-notes-day-1", title: "Field Notes - Day 1" },
-  { n: "06", node: "32:14275", slug: "generating-curiosity", title: "Generating Curiosity" },
+  { n: "06", node: "93:15242", slug: "generating-curiosity", title: "Generating Curiosity" },
   { n: "07", node: "32:14298", slug: "prototype-deployment", title: "Prototype Deployment" },
   { n: "08", node: "32:14319", slug: "take-two", title: "Take Two" },
-  { n: "09", node: "32:14336", slug: "leveraging-prompt", title: "Leveraging Prompt" },
+  { n: "09", node: "93:15266", slug: "leveraging-prompt", title: "Leveraging Prompt" },
   { n: "10", node: "32:14358", slug: "field-observations-and-themes-of-interaction", title: "Field Observations and Themes of Interaction" },
   { n: "11", node: "32:14371", slug: "sense-making", title: "Sense Making" },
   { n: "12", node: "32:14387", slug: "wheel-of-reasoning", title: "Wheel of Reasoning" },
 ] as const;
 type Card = (typeof CARDS)[number];
 
-/** Collapsed band 32:13744 (the page's six); Take Two = the expanded card. */
-const PAGE_FIRST = ["the-making", "the-prompt", "the-thing", "take-one", "take-two", "generating-curiosity"];
-const ordered: Card[] =
-  ORDER === "page"
-    ? [...PAGE_FIRST.map((s) => CARDS.find((c) => c.slug === s)!), ...CARDS.filter((c) => !PAGE_FIRST.includes(c.slug))]
-    : [...CARDS];
+const ordered: Card[] = [...CARDS];
 
 /** Stable keys, so a second run finds its own section ("already inserted"). */
 const hashKey = (s: string) => createHash("sha1").update(s).digest("hex").slice(0, 12);
@@ -305,7 +309,7 @@ async function main() {
   console.log(
     `  Appearance: band ${app.backgroundColor.hex}, text ${app.textColor.hex}; padding / gap empty = the shared grid's defaults (Figma's band has ~102 top / bottom — see the review page)`,
   );
-  console.log(`  Intervention cards (${files.length}, order ${ORDER}${ORDER === "expanded" ? " = Figma 32:14190" : " = Figma 32:13744 six first"}):`);
+  console.log(`  Intervention cards (${files.length}, order ${ORDER} = Figma 32:14190, Israel Nov 30: 1–6 on the page, all 12 in View All):`);
   files.forEach((f, i) => {
     const a = existing.get(f.sha1);
     console.log(
