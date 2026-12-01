@@ -17,6 +17,10 @@ import type { IntroCardData } from "@/lib/siteFromSanity";
  * - Play → the video plays inside the card with sound (no navigation, unlike
  *   HorizonX); a click on the playing video pauses / resumes. No other
  *   controls. When it ends, the thumbnail comes back.
+ * - The thumbnail is optional (Fas, Nov 24: "Can you make it not required?";
+ *   Dec 1): without one the card shows the video's first frame (only then
+ *   does the video preload its metadata), on the card's black if that frame
+ *   can't load.
  * - ✕ stays on top; it hides the card for the rest of the browser session.
  * - z-35: under the mobile menu (z-40), the header and pager bar (z-50) and
  *   every popup / drawer / password modal (z-60+), so those simply cover it.
@@ -140,6 +144,7 @@ export default function IntroVideoCard({ card }: { card: IntroCardData | null })
   };
 
   const { kicker, text, button } = card;
+  const thumb = card.thumbnailSrc;
   const external = button ? !button.href.startsWith("/") : false;
   const buttonClass =
     "flex w-full items-center justify-center rounded-full bg-white px-3 text-center font-medium leading-none text-black transition-opacity first:mt-0 hover:opacity-85 max-lg:mt-2.5 max-lg:h-[30px] max-lg:text-[12px] lg:mt-3 lg:h-9 lg:text-[13px]";
@@ -159,8 +164,10 @@ export default function IntroVideoCard({ card }: { card: IntroCardData | null })
       <div className="relative aspect-video w-full overflow-hidden bg-black">
         <video
           ref={videoRef}
-          src={card.videoSrc}
-          preload="none"
+          // No thumbnail: show the first frame (#t keeps iOS Safari from
+          // drawing a blank box until play).
+          src={thumb ? card.videoSrc : `${card.videoSrc}#t=0.001`}
+          preload={thumb ? "none" : "metadata"}
           playsInline
           onPlay={() => setPaused(false)}
           onPause={() => setPaused(true)}
@@ -168,7 +175,7 @@ export default function IntroVideoCard({ card }: { card: IntroCardData | null })
             setPlaying(false);
             if (videoRef.current) videoRef.current.currentTime = 0;
           }}
-          className={`absolute inset-0 size-full object-contain ${playing ? "" : "invisible"}`}
+          className={`absolute inset-0 size-full object-contain ${playing || !thumb ? "" : "invisible"}`}
         />
         {playing ? (
           <button
@@ -186,13 +193,15 @@ export default function IntroVideoCard({ card }: { card: IntroCardData | null })
             data-cursor="hover"
             className="group absolute inset-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
           >
-            <Image
-              src={card.thumbnailSrc}
-              alt=""
-              fill
-              sizes="(min-width: 1024px) 280px, 200px"
-              className="object-cover"
-            />
+            {thumb ? (
+              <Image
+                src={thumb}
+                alt=""
+                fill
+                sizes="(min-width: 1024px) 280px, 200px"
+                className="object-cover"
+              />
+            ) : null}
             <span className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-black shadow-[0_2px_10px_rgba(0,0,0,0.25)] transition-transform group-hover:scale-105 max-lg:size-[38px] lg:size-[47px]">
               <PlayIcon />
             </span>

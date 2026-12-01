@@ -1,32 +1,43 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import BlogsWatermark from "@/components/BlogsWatermark";
 import MediaBody from "@/components/MediaBody";
 import MediaPopup from "@/components/MediaPopup";
 import ViewToggle from "@/components/ViewToggle";
 import WordsPublications from "@/components/WordsPublications";
 import { useBlogListScrollFade } from "@/hooks/useBlogListScrollFade";
-import { usePersistedView } from "@/hooks/usePersistedView";
 import { usePopupRoute } from "@/hooks/usePopupRoute";
 import { mediaFeaturedSlug } from "@/lib/blogs";
+import {
+  BLOGS_TAB_PATHS,
+  BLOGS_TABS as TABS,
+  blogsTabFromPath,
+  type BlogsTab as Tab,
+} from "@/lib/blogsPaths";
 import { STICKY_UNDER_NAV } from "@/lib/navLayout";
 import { contentDrift, revealBlur, revealOpacity } from "@/lib/reveal";
 import { useReveal } from "@/lib/useReveal";
 import type { BlogPost, MediaFeatured, MediaItem, PublicationsData } from "@/lib/blogs";
 
 // ".words" is ".publications" since Nov 17 (Fas, Nov 16 evening: "change
-// words to publication"); old ?view=words links still land on it.
-type Tab = "blogs" | "publications" | "media";
-const TABS = ["blogs", "publications", "media"] as const;
+// words to publication"). Each tab has its own address since Dec 1 (no query
+// strings — Fas, Nov 20): /blogs, /blogs/publications, /blogs/media
+// (lib/blogsPaths.ts); old ?view= links 308 there (app/blogs/page.tsx).
+
+/** The tab in the address bar (a Back-restored page can differ from the route's). */
+function tabInAddressBar(): Tab | null {
+  if (typeof window === "undefined") return null;
+  return blogsTabFromPath(window.location.pathname);
+}
 
 export default function BlogsBody({
   posts,
   mediaFeatured,
   media,
   publications,
-  viewFromUrl = null,
+  initialTab = "blogs",
   initialMediaId = null,
   podcastPageOn = false,
 }: {
@@ -34,20 +45,32 @@ export default function BlogsBody({
   mediaFeatured: MediaFeatured | null;
   media: MediaItem[];
   publications: PublicationsData;
-  viewFromUrl?: string | null;
+  /** The route's tab: /blogs, /blogs/publications, /blogs/media[/<talk>]. */
+  initialTab?: Tab;
   /** /blogs/media/<slug> — opens on .media with that popup up (Nov 17). */
   initialMediaId?: string | null;
   /** Studio "Show podcast page" (Nov 30, read on the server). */
   podcastPageOn?: boolean;
 }) {
-  const [tab, setTab] = usePersistedView<Tab>(
-    TABS,
-    "blogs",
-    { blog: "blogs", words: "publications" },
-    viewFromUrl,
-  );
+  const [tab, setTabState] = useState<Tab>(() => tabInAddressBar() ?? initialTab);
+  // Switching tabs swaps the address in place (no history entry), like
+  // Teaching's .philosophy / .student projects.
+  const setTab = (next: Tab) => {
+    setTabState(next);
+    const path = BLOGS_TAB_PATHS[next];
+    if (window.location.pathname !== path) window.history.replaceState(null, "", path);
+  };
+  // Back / Forward: read the tab back from the address.
+  useEffect(() => {
+    const sync = () => {
+      const t = tabInAddressBar();
+      if (t) setTabState(t);
+    };
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
   // Each media popup has an address: /blogs/media/<talk slug> (the featured
-  // podcast uses its title slug). Closing returns to /blogs?view=media.
+  // podcast uses its title slug). Closing returns to /blogs/media.
   // Podcast page on (Nov 30): the featured podcast is its own page
   // (/blogs/media/design-again-podcast, linked from its card), so it leaves
   // the carousel. Off: its "Coming Soon" popup is the carousel's first item.
@@ -64,13 +87,13 @@ export default function BlogsBody({
     open: openMedia,
     navigate: navigateMedia,
     close: closeMedia,
-  } = usePopupRoute("/blogs/media", mediaIds, initialMediaId, "/blogs?view=media");
+  } = usePopupRoute(BLOGS_TAB_PATHS.media, mediaIds, initialMediaId, BLOGS_TAB_PATHS.media);
   const openMediaCarousel = openMediaId ? mediaIds.indexOf(openMediaId) : null;
   const setOpenMediaCarousel = (i: number) => {
     const id = mediaIds[i];
     if (id) openMedia(id);
   };
-  // The popup's own address has no ?view=, so keep .media behind it.
+  // A talk popup is always on .media (/blogs/media/<talk>), so keep .media behind it.
   const activeTab: Tab = openMediaId ? "media" : tab;
   // .media "See More" (Nov 24, phones / tablets since the Nov 24 evening
   // call): kept here so it survives a talk popup closing.
@@ -79,7 +102,8 @@ export default function BlogsBody({
   // flush with the window's left edge (Figma Final Cleanup 1392:16974). Its
   // bottom padding moves into the talks column (MediaBody), so the fixed panel
   // doesn't get pushed up in the last 64 px of scroll.
-  const mediaEdgeToEdge = activeTab === "media" && !!mediaFeatured;
+  const mediaEdgeToEdge =
+    activeTab === "media" && (!!mediaFeatured || media.some((m) => m.featured));
 
   const { r, pin } = useReveal(true);
   const opacity = revealOpacity(r);

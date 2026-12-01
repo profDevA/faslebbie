@@ -8,6 +8,7 @@ import PagerBar from "@/components/PagerBar";
 import { blogsFromSanity } from "@/lib/blogsFromSanity";
 import { pageMetadataFromSanity } from "@/lib/pageMetadata";
 import { SITE_URL } from "@/lib/siteUrl";
+import { hiResUrl } from "@/sanity/image";
 import { getBlogsPage, getSiteSettings } from "@/sanity/fetch";
 
 export const revalidate = 60;
@@ -38,13 +39,20 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const { posts } = blogsFromSanity(await getBlogsPage());
+  const [blogsPage, site] = await Promise.all([getBlogsPage(), getSiteSettings()]);
+  const { posts } = blogsFromSanity(blogsPage);
   const post = findPost(posts, slug);
   if (!post) return { title: "Blog — Fas Lebbie, Ph.D." };
 
+  // Share image (sheet PAGE TRACKER audit rows 148 / 156): the post's cover,
+  // else the site's share image. Without one, this page's openGraph replaced
+  // the site's and posts shared with no picture.
+  const cover = hiResUrl(post.cover?.trim(), 1200);
   return pageMetadataFromSanity(undefined, {
     title: `${post.title} — Fas Lebbie, Ph.D.`,
     description: post.description?.trim() || post.meta,
+    ogImage: cover || site?.ogImage?.trim() || undefined,
+    ogImageAlt: cover ? post.title : site?.ogImageAlt?.trim() || undefined,
   });
 }
 
@@ -80,7 +88,7 @@ export default async function BlogPostPage({
       <main className="flex min-h-0 flex-1 flex-col bg-close max-lg:overflow-visible max-lg:[--blog-cover-peek:24svh] max-lg:[--blog-mobile-chrome:7rem] lg:max-h-[calc(100dvh-82px)] lg:overflow-hidden">
         <div className="flex h-14 shrink-0 items-center border-b border-black/15 bg-white px-6 sm:h-16 sm:px-8">
           <Link
-            href="/blogs?view=blogs"
+            href="/blogs"
             className="font-grotesk text-[12px] font-light text-black underline underline-offset-2 sm:text-[16px]"
           >
             Blogs / {post.title}

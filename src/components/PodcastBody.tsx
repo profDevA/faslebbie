@@ -18,15 +18,16 @@ import { useScrollTopOnMount } from "@/lib/useScrollTopOnMount";
 
 /**
  * Design Again podcast page (Nov 30) — Figma Final Cleanup, page Media, green
- * box 1659:38133: breadcrumb, hero, tabs "Episodes (n) / Articles (n) / About
- * the show". Desktop follows the 1440 frames; phones follow the earlier mobile
- * frames (1447:46889 / 46984 / 47328 / 47127) in the final look, since the
- * final version has no mobile frames. Each tab has its own address (no query
+ * box 1659:38133: breadcrumb, hero, tabs. Since Dec 1 (Fas, Nov 30 podcast
+ * call; Figma 1816:52283): tabs "About / Episodes (n) / Articles (n)", the
+ * page opens on About, no "Featured", one hero image. Desktop follows the
+ * 1440 frames; phones follow the earlier mobile frames (1447:46889 / 46984 /
+ * 47328 / 47127) in the final look. Each tab has its own address (no query
  * strings — Fas, Nov 20); switching tabs swaps the address in place, so a
  * playing episode keeps playing.
  */
 
-const MEDIA_HREF = "/blogs?view=media";
+const MEDIA_HREF = "/blogs/media";
 
 function Breadcrumb({ title }: { title: string }) {
   const link =
@@ -51,44 +52,51 @@ function Breadcrumb({ title }: { title: string }) {
   );
 }
 
-/** Figma 1630:25434: texture, "Featured", the wordmark, the tagline. */
+const TAGLINE =
+  "max-w-[340px] text-[14px] font-light leading-[1.3] tracking-[-0.3px] lg:max-w-[min(755px,90%)] lg:text-[18px] lg:tracking-[-0.54px]";
+
+/**
+ * Figma 1816:53028 (Dec 1): one image (texture + wordmark, Studio "Hero
+ * image") with the tagline as text under the wordmark. No "Featured" (Fas,
+ * Nov 30: "Can we remove featured?").
+ * Desktop: the 1355 × 581 frame; the tagline sits at Figma's y 418 (71.97 %).
+ * Phones / tablets: the image covers a box 358 : 393 (the Figma mobile
+ * wordmark width, 63 % of the box) up to 581 px tall, so it's always scaled
+ * by height: the middle of the banner shows, the wordmark (centred, 24.6 % of
+ * the banner's width) stays whole, and its bottom edge stays at 68.96 % of
+ * the box height; the tagline goes 16 px under it.
+ * No image in Studio: a dark-orange band with the title as text.
+ */
 function Hero({ data }: { data: PodcastData }) {
+  if (!data.heroImage) {
+    return (
+      <section className="relative bg-[#a8431a] lg:-mx-[10.5px] lg:aspect-[1355/581]">
+        <div className="flex flex-col items-center justify-center px-6 py-12 text-center text-white lg:absolute lg:inset-0 lg:px-0 lg:py-0">
+          <h1 className="text-[40px] font-light leading-none tracking-[-1px] lg:text-[64px]">{data.title}</h1>
+          {data.tagline ? <p className={`mt-4 lg:mt-[23px] ${TAGLINE}`}>{data.tagline}</p> : null}
+        </div>
+      </section>
+    );
+  }
   return (
-    <section className="relative isolate overflow-hidden bg-[#a8431a] lg:-mx-[10.5px] lg:aspect-[1355/581]">
-      {data.heroImage ? (
-        <Image
-          src={data.heroImage}
-          alt=""
-          fill
-          priority
-          sizes="(max-width: 1024px) 100vw, 1355px"
-          className="-z-10 object-cover"
-        />
-      ) : null}
-      <div className="flex flex-col items-center justify-center px-6 py-12 text-center text-white lg:absolute lg:inset-0 lg:px-0 lg:py-0">
-        <p className="text-[14px] font-light leading-[1.3] tracking-[-0.3px] lg:text-[18px] lg:tracking-[-0.54px]">
-          Featured
+    <section className="relative isolate aspect-[358/393] max-h-[581px] overflow-hidden bg-[#a8431a] lg:-mx-[10.5px] lg:aspect-[1355/581] lg:max-h-none">
+      <Image
+        src={data.heroImage}
+        alt=""
+        fill
+        priority
+        sizes="(max-width: 1024px) 100vw, 1355px"
+        className="-z-10 object-cover"
+      />
+      {/* The wordmark is in the image. */}
+      <h1 className="sr-only">{data.title}</h1>
+      {data.tagline ? (
+        <p
+          className={`absolute inset-x-0 top-[calc(68.96%+16px)] mx-auto px-6 text-center text-white lg:top-[71.97%] lg:px-0 ${TAGLINE}`}
+        >
+          {data.tagline}
         </p>
-        <h1 className="mt-4 flex w-full justify-center lg:mt-6">
-          {data.heroLogo ? (
-            // eslint-disable-next-line @next/next/no-img-element -- Studio logo (SVG or PNG)
-            <img
-              src={data.heroLogo}
-              alt={data.title}
-              className="h-auto w-[62%] max-w-[333px] lg:w-[24.56%] lg:max-w-none"
-            />
-          ) : (
-            <span className="text-[40px] font-light leading-none tracking-[-1px] lg:text-[64px]">
-              {data.title}
-            </span>
-          )}
-        </h1>
-        {data.tagline ? (
-          <p className="mt-4 max-w-[340px] text-[14px] font-light leading-[1.3] tracking-[-0.3px] lg:mt-[23px] lg:max-w-[min(755px,90%)] lg:text-[18px] lg:tracking-[-0.54px]">
-            {data.tagline}
-          </p>
-        ) : null}
-      </div>
+      ) : null}
     </section>
   );
 }
@@ -104,10 +112,11 @@ function Tabs({
   showAbout: boolean;
   onSelect: (t: PodcastTab, e: MouseEvent<HTMLAnchorElement>) => void;
 }) {
+  // Fas, Nov 30: "About, episodes and then articles… Let's just say about."
   const items: { id: PodcastTab; label: string }[] = [
+    ...(showAbout ? [{ id: "about" as const, label: "About" }] : []),
     { id: "episodes", label: `Episodes (${data.episodes.length})` },
     { id: "articles", label: `Articles (${data.articles.length})` },
-    ...(showAbout ? [{ id: "about" as const, label: "About the show" }] : []),
   ];
   return (
     <nav

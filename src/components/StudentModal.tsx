@@ -51,11 +51,24 @@ function Slide({ project, index }: { project: StudentProject; index: number }) {
   );
 }
 
-function Carousel({ project }: { project: StudentProject }) {
-  const [slide, setSlide] = useState(0);
+function Carousel({
+  project,
+  startAtEnd,
+  onPastEdge,
+}: {
+  project: StudentProject;
+  /** Open on the last image (the ← key came back from the next project). */
+  startAtEnd: boolean;
+  /** ← / → past the first / last image; unset with a single project. */
+  onPastEdge?: (dir: 1 | -1) => void;
+}) {
   const slideCount = Math.max(
     project.images?.length ?? 0,
     project.cover ? 1 : 0,
+  );
+  // Remounted per project (key), so this is the slide each project opens on.
+  const [slide, setSlide] = useState(() =>
+    startAtEnd ? Math.max(slideCount - 1, 0) : 0,
   );
 
   const goSlide = useCallback(
@@ -66,18 +79,21 @@ function Carousel({ project }: { project: StudentProject }) {
     [slideCount],
   );
 
-  useEffect(() => {
-    setSlide(0);
-  }, [project.id]);
-
+  // ← / → step through the images, then past the last (or before the first)
+  // open the next (or previous) project, as the Build popup's arrow keys page
+  // projects (Fas, Nov 29 call: "when I go next… it automatically triggers
+  // these"). The on-screen slider arrows still loop inside the project.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") goSlide(1);
-      else if (e.key === "ArrowLeft") goSlide(-1);
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const dir = e.key === "ArrowRight" ? 1 : -1;
+      const atEdge = dir === 1 ? slide >= slideCount - 1 : slide <= 0;
+      if (atEdge && onPastEdge) onPastEdge(dir);
+      else goSlide(dir);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goSlide]);
+  }, [goSlide, onPastEdge, slide, slideCount]);
 
   return (
     <>
@@ -148,13 +164,19 @@ export default function StudentModal({
   const index = openId ? projects.findIndex((p) => p.id === openId) : -1;
   const project = index >= 0 ? projects[index] : null;
 
+  // Which project the ← key opened on its last image. Any other change of
+  // project (pager, dots, Back, close) resets it, so those open on image 1.
+  const [entry, setEntry] = useState({ id: openId, atEnd: false });
+  if (entry.id !== openId) setEntry({ id: openId, atEnd: false });
+
   useEffect(() => {
     bodyRef.current?.scrollTo(0, 0);
   }, [openId]);
 
-  const goStudent = (d: 1 | -1) => {
+  const goStudent = (d: 1 | -1, atEnd = false) => {
     if (index < 0 || projects.length <= 1) return;
     const next = projects[(index + d + projects.length) % projects.length];
+    if (atEnd) setEntry({ id: next.id, atEnd: true });
     onNavigate(next.id);
   };
 
@@ -200,7 +222,14 @@ export default function StudentModal({
         ) : undefined
       }
     >
-      <Carousel key={project.id} project={project} />
+      <Carousel
+        key={project.id}
+        project={project}
+        startAtEnd={entry.id === project.id && entry.atEnd}
+        onPastEdge={
+          projects.length > 1 ? (d) => goStudent(d, d === -1) : undefined
+        }
+      />
     </PopupShell>
   );
 }

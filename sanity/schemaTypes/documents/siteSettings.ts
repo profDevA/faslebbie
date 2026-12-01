@@ -144,8 +144,8 @@ export const siteSettings = defineType({
     }),
 
     // --- Intro video card (Fas, Nov 23 call: "exactly like" horizonx.so) ---
-    // Floating card at the bottom right of every page. It shows only when
-    // both the video and the thumbnail are set.
+    // Floating card at the bottom right of every page. It shows once the
+    // video is set; the thumbnail is optional since Dec 1 (Fas, Nov 24).
     defineField({
       name: "introCardVideo",
       title: "Video",
@@ -153,7 +153,7 @@ export const siteSettings = defineType({
       group: "introCard",
       options: { accept: "video/mp4,video/webm" },
       description:
-        "Your welcome video (MP4 or WebM). It plays inside the card, with sound, when a visitor presses play. The card shows only when this video and the thumbnail are both set.",
+        "Your welcome video (MP4 or WebM). It plays inside the card, with sound, when a visitor presses play. The card shows once this video is set (the thumbnail is optional).",
     }),
     defineField({
       name: "introCardThumbnail",
@@ -162,7 +162,7 @@ export const siteSettings = defineType({
       group: "introCard",
       options: { hotspot: true },
       description:
-        "Shown before and after the video (16:9 landscape; the card crops other shapes around the hotspot). The white play button sits on top of it.",
+        "Optional. Shown before and after the video (16:9 landscape; the card crops other shapes around the hotspot). The white play button sits on top of it. Empty = the card shows the video's first frame.",
     }),
     defineField({
       name: "introCardKicker",

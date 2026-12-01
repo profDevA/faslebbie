@@ -1,7 +1,8 @@
 import { defineArrayMember, defineField, defineType } from "sanity";
 
 // Singleton for the Design Again podcast page (Nov 30):
-// /blogs/media/design-again-podcast (Episodes), …/articles, …/about.
+// /blogs/media/design-again-podcast (About, since Dec 1), …/episodes,
+// …/articles (the old …/about address redirects to the main one).
 // Figma "Final Cleanup" → Media → green box (All episodes 1620:18102,
 // Articles 1630:23991, About 1657:34420). The page title ("Design Again
 // Podcast") and the tagline fallback stay in Blogs & Media → Media → Design
@@ -29,22 +30,16 @@ export const podcastPage = defineType({
     }),
 
     // ── Hero ────────────────────────────────────────────────────────────
+    // One image (Fas, Nov 30 podcast call: "It's just one image. Always."):
+    // the separate "Hero logo" field was removed Dec 1.
     defineField({
       name: "heroImage",
-      title: "Hero background",
+      title: "Hero image",
       type: "image",
       options: { hotspot: true },
       group: "hero",
       description:
-        "The wide orange texture behind the hero (Figma 1355 × 581), with no logo or text — the page adds \"Featured\", the logo and the tagline on top. Phones crop it around the hotspot. Empty = a plain dark-orange band.",
-    }),
-    defineField({
-      name: "heroLogo",
-      title: "Hero logo",
-      type: "image",
-      group: "hero",
-      description:
-        "The white \"design. again?\" wordmark (transparent PNG at 2× or SVG). Empty = the podcast title as text.",
+        "One wide image with the \"design. again?\" wordmark in it (Figma 1355 × 581, at 2×: 2710 × 1162). Keep the wordmark centred in the top two-thirds: the page writes the tagline under it, in the bottom third. Phones show the middle of the image at full height (the wordmark stays whole). Empty = a plain dark-orange band with the podcast title as text.",
     }),
     defineField({
       name: "tagline",
@@ -53,7 +48,7 @@ export const podcastPage = defineType({
       rows: 3,
       group: "hero",
       description:
-        "Under the logo. Empty = the listing blurb from Blogs & Media → Media → Design Again (featured).",
+        "Under the wordmark. Empty = the listing blurb from Blogs & Media → Media → Design Again (featured).",
     }),
 
     // ── Episodes ────────────────────────────────────────────────────────
@@ -118,7 +113,8 @@ export const podcastPage = defineType({
               name: "videoUrl",
               title: "Video link (YouTube / Vimeo)",
               type: "url",
-              description: "Video episodes: \"Play right now\" opens this in the card.",
+              description:
+                "Video episodes: \"Play right now\" opens this in the card. No link? Upload the video file below.",
             }),
             defineField({
               name: "audioUrl",
@@ -127,12 +123,15 @@ export const podcastPage = defineType({
               description:
                 "Audio episodes: a direct audio file link (e.g. the .mp3 from the podcast host). Preferred over an upload: Sanity bandwidth is pay-as-you-go.",
             }),
+            // Audio or video since Dec 1 (Fas: "the audio file upload should
+            // work also for video"); the player goes by the file's type.
             defineField({
               name: "audioFile",
-              title: "Audio file (upload)",
+              title: "Audio or video file (upload)",
               type: "file",
-              options: { accept: "audio/*" },
-              description: "Used when there's no audio link.",
+              options: { accept: "audio/*,video/*" },
+              description:
+                "An audio file plays in the audio player; a video file plays in the card, like a YouTube / Vimeo link (the link wins when both are set). Prefer a YouTube / Vimeo link for video; uploads are served from Sanity and count toward bandwidth.",
             }),
           ],
           preview: {

@@ -201,13 +201,13 @@ export default function MediaPopup({
   const label = isPodcast ? featured!.title : talk!.title;
   const crumbs = isPodcast
     ? [
-        { label: "Words + Media", href: "/blogs?view=media", hideOnMobile: true },
-        { label: "Media", href: "/blogs?view=media", hideOnMobile: true },
+        { label: "Words + Media", href: "/blogs/media", hideOnMobile: true },
+        { label: "Media", href: "/blogs/media", hideOnMobile: true },
         { label: featured!.title },
       ]
     : [
-        { label: "Words + Media", href: "/blogs?view=media", hideOnMobile: true },
-        { label: "Media", href: "/blogs?view=media", hideOnMobile: true },
+        { label: "Words + Media", href: "/blogs/media", hideOnMobile: true },
+        { label: "Media", href: "/blogs/media", hideOnMobile: true },
         { label: mediaCategory(talk!.format) },
         { label: talk!.title },
       ];

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useLayoutEffect, useRef } from "react";
-import type { MediaFeatured, MediaItem } from "@/lib/blogs";
+import { mediaFeaturedSlug, type MediaFeatured, type MediaItem } from "@/lib/blogs";
 import { STICKY_UNDER_NAV } from "@/lib/navLayout";
 import { PODCAST_PATH } from "@/lib/podcast";
 import { hiResUrl } from "@/sanity/image";
@@ -60,9 +60,26 @@ function FeaturedBlurb({ text }: { text: string }) {
   );
 }
 
-function splitTalkColumns(talks: MediaItem[], count = 2): MediaItem[][] {
-  const cols: MediaItem[][] = Array.from({ length: count }, () => []);
-  talks.forEach((item, i) => cols[i % count]!.push(item));
+/**
+ * One card in the talk grid: a talk, or — once a talk is featured in Studio —
+ * the podcast (Fas, Nov 24: "that becomes the feature one, then this becomes
+ * a thumbnail").
+ */
+type GridCard = {
+  key: string;
+  title: string;
+  thumb?: string;
+  /** "platform · year" for a talk; the podcast's Studio tag line (empty = no line). */
+  line: string;
+  /** Opens the card's popup… */
+  onOpen?: () => void;
+  /** …or links to a page (the podcast page, Studio "Show podcast page" on). */
+  href?: string;
+};
+
+function splitTalkColumns(cards: GridCard[], count = 2): GridCard[][] {
+  const cols: GridCard[][] = Array.from({ length: count }, () => []);
+  cards.forEach((card, i) => cols[i % count]!.push(card));
   return cols;
 }
 
@@ -83,34 +100,27 @@ const MEDIA_TITLE =
  * phone DOM and spacing stay as they were.
  */
 function TalkCard({
-  item,
+  card,
   order,
   hiddenOnPhones = false,
-  onClick,
 }: {
-  item: MediaItem;
-  /** Position in the Studio list — orders the cards in the desktop grid. */
+  card: GridCard;
+  /** Position in the grid — orders the cards in the desktop grid. */
   order: number;
   /** Past MEDIA_TALKS_SHOWN while See More is closed (phones / tablets only). */
   hiddenOnPhones?: boolean;
-  onClick: () => void;
 }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      data-cursor="hover"
-      style={{ order }}
-      className={`group flex w-full max-w-[190px] flex-col text-left lg:max-w-none ${
-        hiddenOnPhones ? "max-lg:hidden" : ""
-      }`}
-    >
+  const className = `group flex w-full max-w-[190px] flex-col text-left lg:max-w-none ${
+    hiddenOnPhones ? "max-lg:hidden" : ""
+  }`;
+  const content = (
+    <>
       {/* Desktop: the Figma 333 × 260 box, scaled to the grid column. */}
       <div className="relative flex aspect-[190/191] w-full items-center justify-center overflow-hidden bg-white lg:aspect-[333/260]">
-        {item.thumb ? (
+        {card.thumb ? (
           <Image
-            src={item.thumb}
-            alt={item.title}
+            src={card.thumb}
+            alt={card.title}
             fill
             sizes="(max-width: 1024px) 50vw, 25vw"
             className="object-cover"
@@ -119,11 +129,22 @@ function TalkCard({
         <MediaPlayOverlay />
       </div>
       <p className="mt-2.5 text-[14px] font-normal capitalize italic leading-[1.35] text-black transition-colors max-lg:underline max-lg:decoration-1 max-lg:underline-offset-2 max-lg:group-hover:text-accent lg:order-2 lg:mt-[15px] lg:text-[16px]">
-        {item.title}
+        {card.title}
       </p>
-      <p className="mt-[15px] text-[13px] font-normal capitalize leading-[1.35] text-black lg:order-1 lg:mt-2.5 lg:text-[18px] lg:italic lg:underline lg:decoration-1 lg:underline-offset-2 lg:transition-colors lg:group-hover:text-accent">
-        {item.platform} · {item.year}
-      </p>
+      {card.line ? (
+        <p className="mt-[15px] text-[13px] font-normal capitalize leading-[1.35] text-black lg:order-1 lg:mt-2.5 lg:text-[18px] lg:italic lg:underline lg:decoration-1 lg:underline-offset-2 lg:transition-colors lg:group-hover:text-accent">
+          {card.line}
+        </p>
+      ) : null}
+    </>
+  );
+  return card.href ? (
+    <Link href={card.href} data-cursor="hover" style={{ order }} className={className}>
+      {content}
+    </Link>
+  ) : (
+    <button type="button" onClick={card.onOpen} data-cursor="hover" style={{ order }} className={className}>
+      {content}
     </button>
   );
 }
@@ -137,16 +158,14 @@ function TalkCard({
  * 1440 frame's 27 / 33 px, scaled down with the window below 1440.
  */
 function TalkGrid({
-  talks,
+  cards,
   phonesShown,
-  onOpenTalk,
 }: {
-  talks: MediaItem[];
+  cards: GridCard[];
   /** Phones / tablets show only this many (See More closed). */
   phonesShown: number;
-  onOpenTalk: (talkIndex: number) => void;
 }) {
-  const columns = splitTalkColumns(talks, 2);
+  const columns = splitTalkColumns(cards, 2);
 
   return (
     <div className="flex w-full items-start justify-center gap-2.5 lg:grid lg:grid-cols-2 lg:gap-x-[min(1.875vw,27px)] lg:gap-y-[min(2.29vw,33px)]">
@@ -157,15 +176,14 @@ function TalkGrid({
             colIndex === 0 ? "items-end" : "items-start"
           }`}
         >
-          {col.map((item, rowIndex) => {
-            const talkIndex = colIndex + rowIndex * 2;
+          {col.map((card, rowIndex) => {
+            const gridIndex = colIndex + rowIndex * 2;
             return (
               <TalkCard
-                key={item.slug}
-                item={item}
-                order={talkIndex}
-                hiddenOnPhones={talkIndex >= phonesShown}
-                onClick={() => onOpenTalk(talkIndex)}
+                key={card.key}
+                card={card}
+                order={gridIndex}
+                hiddenOnPhones={gridIndex >= phonesShown}
               />
             );
           })}
@@ -183,14 +201,12 @@ function TalkGrid({
  * Desktop always shows every talk and never the button (Nov 24 evening).
  */
 function TalkList({
-  talks,
-  onOpenTalk,
+  cards,
   expanded,
   onExpandedChange,
   className = "",
 }: {
-  talks: MediaItem[];
-  onOpenTalk: (talkIndex: number) => void;
+  cards: GridCard[];
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
   className?: string;
@@ -207,16 +223,16 @@ function TalkList({
     if (Math.abs(d) >= 1) window.scrollBy({ top: d, behavior: "instant" });
   }, [expanded]);
 
-  const hasMore = talks.length > MEDIA_TALKS_SHOWN;
+  const hasMore = cards.length > MEDIA_TALKS_SHOWN;
   // Every talk is rendered; while See More is closed, phones / tablets hide
   // the ones past the first N with CSS (desktop shows them all). The first N
   // are a prefix of the Studio list, so a card's index (and its
   // /blogs/media/<talk> popup) is the same collapsed or expanded.
-  const phonesShown = hasMore && !expanded ? MEDIA_TALKS_SHOWN : talks.length;
+  const phonesShown = hasMore && !expanded ? MEDIA_TALKS_SHOWN : cards.length;
 
   return (
     <div className={`flex w-full flex-col ${className}`}>
-      <TalkGrid talks={talks} phonesShown={phonesShown} onOpenTalk={onOpenTalk} />
+      <TalkGrid cards={cards} phonesShown={phonesShown} />
       {hasMore ? (
         <div className="mt-14 flex justify-center pb-8 lg:hidden">
           <button
@@ -240,17 +256,27 @@ function TalkList({
   );
 }
 
-function FeaturedCard({
-  featured,
-  onClick,
-}: {
-  featured: MediaFeatured;
-  /** Studio "Show podcast page" off: opens the "Coming Soon" popup. */
+/** What the featured panel shows: the podcast (default) or a talk featured in Studio. */
+type FeaturedPanel = {
+  title: string;
+  blurb?: string;
+  /** Last line: the podcast's Studio tag line; a talk's "platform · year". */
+  tag?: string;
+  image?: string;
+  /** A talk: its landscape thumbnail is shown whole (cover would cut its
+   *  sides off in the tall panel). Desktop: the panel is dark and the picture
+   *  fills a box at its top (window height − 460 px), so the white title,
+   *  pinned near the window bottom, always sits on the dark below the picture
+   *  — at the top of the page (panel runs 188 px past the window) and once
+   *  locked under the nav. The podcast art covers the whole panel. */
+  contain?: boolean;
+  /** Opens a popup (the podcast's "Coming Soon", or the talk)… */
   onClick?: () => void;
-}) {
-  const heroSrc =
-    hiResUrl(featured.heroImage?.trim(), HERO_DISPLAY_W) || DEFAULT_HERO;
+  /** …or links to a page (the podcast page, Studio "Show podcast page" on). */
+  href?: string;
+};
 
+function FeaturedCard({ panel }: { panel: FeaturedPanel }) {
   // Phones / tablets: art, then the text under it — unchanged.
   // Desktop (Figma Final Cleanup 1392:16974, Fas, Nov 24 evening): the left
   // half of the window, flush with its left edge, fixed while the talks
@@ -264,19 +290,29 @@ function FeaturedCard({
   // panel's own bottom, as before. CSS only.
   // Studio "Show podcast page" (Nov 30): on = a link to the podcast page;
   // off = the button that opens the "Coming Soon" popup (onClick), as before.
-  const className = `group flex w-full flex-col gap-2.5 text-left lg:justify-end lg:gap-0 ${FEATURED_PANEL_DESKTOP}`;
+  const className = `group flex w-full flex-col gap-2.5 text-left lg:justify-end lg:gap-0 ${FEATURED_PANEL_DESKTOP}${
+    panel.contain ? " lg:bg-[#1e1e1e]" : ""
+  }`;
   const content = (
     <>
-      <div className="relative aspect-[390/374] w-full overflow-hidden bg-[#d9d9d9] lg:absolute lg:inset-0 lg:aspect-auto">
-        <Image
-          src={heroSrc}
-          alt={featured.title}
-          fill
-          priority
-          quality={90}
-          sizes="(max-width: 1024px) 100vw, 50vw"
-          className="object-cover transition-opacity group-hover:opacity-95"
-        />
+      <div
+        className={`relative aspect-[390/374] w-full overflow-hidden lg:absolute lg:aspect-auto ${
+          panel.contain
+            ? "bg-[#1e1e1e] lg:inset-x-0 lg:top-0 lg:h-[calc(100svh-460px)]"
+            : "bg-[#d9d9d9] lg:inset-0"
+        }`}
+      >
+        {panel.image ? (
+          <Image
+            src={panel.image}
+            alt={panel.title}
+            fill
+            priority
+            quality={90}
+            sizes="(max-width: 1024px) 100vw, 50vw"
+            className={`${panel.contain ? "object-contain" : "object-cover"} transition-opacity group-hover:opacity-95`}
+          />
+        ) : null}
         <span className="absolute left-[17px] top-[35px] hidden bg-white px-5 py-1.5 text-[15px] leading-[18px] text-black lg:block">
           Featured
         </span>
@@ -287,28 +323,26 @@ function FeaturedCard({
             team call; Israel's Nov 30 Media frames keep it white). Phones keep
             the red hover under the art. */}
         <p className={`text-[14px] font-normal leading-[0.91] text-black ${MEDIA_TITLE} lg:text-[18px] lg:leading-[1.35] lg:text-white lg:group-hover:text-white`}>
-          {featured.title}
+          {panel.title}
         </p>
-        {featured.listingBlurb ? (
-          <FeaturedBlurb text={featured.listingBlurb} />
-        ) : null}
+        {panel.blurb ? <FeaturedBlurb text={panel.blurb} /> : null}
         {/* Studio "Tag line" — empty = no line (Fas, Nov 23: drop "Podcast · Ongoing"). */}
-        {featured.tag ? (
+        {panel.tag ? (
           <p className="text-[13px] font-normal leading-[1.35] text-black lg:text-[18px] lg:text-white">
-            {featured.tag}
+            {panel.tag}
           </p>
         ) : null}
       </div>
     </>
   );
-  return onClick ? (
-    <button type="button" onClick={onClick} data-cursor="hover" className={className}>
-      {content}
-    </button>
-  ) : (
-    <Link href={PODCAST_PATH} data-cursor="hover" className={className}>
+  return panel.href ? (
+    <Link href={panel.href} data-cursor="hover" className={className}>
       {content}
     </Link>
+  ) : (
+    <button type="button" onClick={panel.onClick} data-cursor="hover" className={className}>
+      {content}
+    </button>
   );
 }
 
@@ -345,11 +379,63 @@ export default function MediaBody({
     );
   }
 
-  if (!featured) {
+  // Studio "Feature on the Media page" (Fas, Nov 24: "select one, that
+  // becomes the feature one, then this becomes a thumbnail"; Dec 1): the first
+  // talk switched on takes the panel and the podcast becomes the grid's first
+  // card. None on = the podcast panel, as before. Talk indexes stay the Studio
+  // order, so each popup (and its Previous / Next) is unchanged.
+  const featuredTalkIndex = talks.findIndex((t) => t.featured);
+  const featuredTalk = featuredTalkIndex >= 0 ? talks[featuredTalkIndex] : null;
+  const podcastOpen = onOpenFeatured ? { onClick: onOpenFeatured } : { href: PODCAST_PATH };
+  const talkCards: GridCard[] = talks.flatMap((t, i) =>
+    i === featuredTalkIndex
+      ? []
+      : [
+          {
+            key: t.slug,
+            title: t.title,
+            thumb: t.thumb,
+            line: `${t.platform} · ${t.year}`,
+            onOpen: () => onOpenTalk(i),
+          },
+        ],
+  );
+  const cards: GridCard[] =
+    featuredTalk && featured
+      ? [
+          {
+            key: mediaFeaturedSlug(featured),
+            title: featured.title,
+            thumb: hiResUrl(featured.heroImage?.trim(), 700) || DEFAULT_HERO,
+            line: featured.tag,
+            onOpen: podcastOpen.onClick,
+            href: podcastOpen.href,
+          },
+          ...talkCards,
+        ]
+      : talkCards;
+  const panel: FeaturedPanel | null = featuredTalk
+    ? {
+        title: featuredTalk.title,
+        tag: [featuredTalk.platform, featuredTalk.year].filter(Boolean).join(" · "),
+        image: hiResUrl(featuredTalk.thumb, HERO_DISPLAY_W),
+        contain: true,
+        onClick: () => onOpenTalk(featuredTalkIndex),
+      }
+    : featured
+      ? {
+          title: featured.title,
+          blurb: featured.listingBlurb,
+          tag: featured.tag,
+          image: hiResUrl(featured.heroImage?.trim(), HERO_DISPLAY_W) || DEFAULT_HERO,
+          ...podcastOpen,
+        }
+      : null;
+
+  if (!panel) {
     return (
       <TalkList
-        talks={talks}
-        onOpenTalk={onOpenTalk}
+        cards={cards}
         expanded={expanded}
         onExpandedChange={onExpandedChange}
         className="reckless-prose max-w-[1408px] lg:max-w-none"
@@ -359,11 +445,10 @@ export default function MediaBody({
 
   return (
     <div className="reckless-prose flex w-full max-w-[1397px] flex-col gap-3 pt-10 max-md:gap-2 lg:max-w-none lg:flex-row lg:items-start lg:gap-0 lg:pt-16">
-      <FeaturedCard featured={featured} onClick={onOpenFeatured} />
-      {talks.length ? (
+      <FeaturedCard panel={panel} />
+      {cards.length ? (
         <TalkList
-          talks={talks}
-          onOpenTalk={onOpenTalk}
+          cards={cards}
           expanded={expanded}
           onExpandedChange={onExpandedChange}
           className="lg:min-w-0 lg:flex-1 lg:pb-16 lg:pl-[min(0.97vw,14px)] lg:pr-[min(0.9vw,13px)]"

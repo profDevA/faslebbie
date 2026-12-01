@@ -49,7 +49,7 @@ export const blogsPage = defineType({
       type: "mediaFeatured",
       group: "media",
       description:
-        "Hero podcast block at the top of `.media`. Talks use Media entries below.",
+        "Hero podcast block at the top of `.media`. Talks use Media entries below. A talk switched to \"Feature on the Media page\" takes this panel; the podcast then shows as the first card in the grid.",
     }),
     defineField({
       name: "media",
@@ -57,6 +57,15 @@ export const blogsPage = defineType({
       type: "array",
       of: [{ type: "mediaEntry" }],
       group: "media",
+      // One featured talk at a time (Fas, Nov 24: "select one, that becomes
+      // the feature one").
+      validation: (r) =>
+        r.custom((items) => {
+          const n = (items as { featured?: boolean }[] | undefined)?.filter((m) => m?.featured).length ?? 0;
+          return n > 1
+            ? `${n} talks are set to "Feature on the Media page". Only one can be featured: switch the others off.`
+            : true;
+        }),
     }),
     pageSeoField,
   ],

@@ -4,7 +4,11 @@ export const REFLECTION_DEFAULTS = {
   backgroundColor: "#171717",
   paddingTop: 63,
   paddingBottom: 63,
-  contentGap: 66,
+  /** Reflection text → Next Steps heading, desktop (phones: `max-lg:!gap-[60px]`).
+   *  49 = END DESIGN Coral `6:28529` (text ends 10444, heading 10493); Israel's
+   *  Final QA, Nov 26 ("match the spacing in Figma"). Was 66. Dec 1. Also
+   *  Studio's initial value; the 18 studies store 66 (template prefill). */
+  contentGap: 49,
   contentGapInner: 20,
 } as const;
 
@@ -20,11 +24,16 @@ export const OVERVIEW_COPY_COLUMN_PAD = {
   paddingRight: 0,
 } as const;
 
-/** Full-page route (`/work/[slug]`) — Figma Acme overview gutters. */
+/** Full-page route (`/work/[slug]`) — Figma Acme overview gutters. Left 30
+ *  (Dec 1; was 48): the Overview copy starts at x 30 @1440 like the hero
+ *  caption and My Approach (Fas's Nov 24 QA, CSQA X3; END DESIGN Coral
+ *  `6:27182` x 30, Final Cleanup Snapback `65:12947`). Desktop only (phones
+ *  use `max-lg:!px-5`). Also Studio's initial value for a new Overview;
+ *  the 18 studies store 48 (template prefill), so they need the data change. */
 export const OVERVIEW_COPY_COLUMN_PAD_PAGE = {
   paddingTop: 56,
   paddingBottom: 80,
-  paddingLeft: 48,
+  paddingLeft: 30,
   paddingRight: 64,
 } as const;
 
@@ -93,6 +102,21 @@ export const HIGHLIGHT_REEL_GRID_DEFAULTS = {
   cellInsetVerticalPercent: 0,
   cellInsetHorizontalPercent: 0,
   gridGap: 14,
+} as const;
+
+/**
+ * §10 Highlight reel, grid layout — desktop band rhythm (Dec 1; Fas's Nov 24
+ * QA, CSQA Census #28 / Nov 27 audit). Figma "END DESIGN +DEV 2027" @1440:
+ * title 157 below the band top, grid 74 below the title's top (24 title +
+ * 50), 156 under the grid — Coral `6:27826`, Acme `6:18303` (Census
+ * `11:57665` 166 / 115 / 166 is its own 3 × 3). Was the 'lg' preset 96 / 96
+ * and a 64 title gap (title 96, grid 185). Phones keep the `data-cs-m`
+ * padding (59 / 69) and the 29 title gap. Single / composite keep 96 / 64.
+ */
+export const HIGHLIGHT_REEL_BAND_DEFAULTS = {
+  paddingTop: 156,
+  paddingBottom: 156,
+  titleMarginBottomDesktop: 50,
 } as const;
 
 /** §10 Highlight reel — single rotating card (Memory Tubes, AR Handbook). */
@@ -212,6 +236,15 @@ export const MOTION_MOBILE_FLOW_STACK = {
    */
   phonePairMaxWidthDesktopPx: 585,
   phonePairMaxWidthPx: 341,
+  /**
+   * Desktop band padding when Studio's is empty (Dec 1; Fas's Nov 24 QA,
+   * CSQA Census #22). END DESIGN Coral `6:27520` and Census `11:57229`: title
+   * 70 below the band top (was the 'lg' preset 96); title → device 130 = live
+   * already. Bottom stays 96 (Figma: Coral 159, Census 79). Phones use the
+   * `data-cs-m` default (68).
+   */
+  bandPaddingTopDesktopPx: 70,
+  bandPaddingBottomDesktopPx: 96,
 } as const;
 
 /** §07 Motion row — device strip + caption. */

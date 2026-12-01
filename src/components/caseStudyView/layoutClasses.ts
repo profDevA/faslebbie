@@ -76,8 +76,15 @@ export function csBandGutter(extra = '') {
   return `px-5 sm:px-8 lg:px-12 ${extra}`
 }
 
-/** Desktop inset shared by split My Approach + Research Artifacts. */
+/** Desktop inset of the Research / motion bands that use it (split My
+ *  Approach has CS_APPROACH_BAND_GUTTER since Dec 1). */
 export const CS_WIDE_BAND_GUTTER = 'lg:px-6 xl:px-[3.5vw]'
+
+/** Split My Approach band: text from x 30 @1440 (2.08vw, = the hero caption
+ *  and the Overview copy; Fas's Nov 24 QA, CSQA X3; END DESIGN Coral
+ *  `6:27407` x 31). Right edge unchanged (3.5vw). Was CS_WIDE_BAND_GUTTER
+ *  on both sides (50). 1024–1279 keep 24. Dec 1. */
+export const CS_APPROACH_BAND_GUTTER = 'lg:px-6 xl:pl-[2.08vw] xl:pr-[3.5vw]'
 
 export function csPagerShell(extra = '') {
   return `flex w-full items-center justify-between ${extra}`

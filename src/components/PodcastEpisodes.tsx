@@ -143,29 +143,74 @@ function withAutoplay(src: string): string {
   }
 }
 
-/** The inline player (Close player hides it): video embed or audio. */
+/** An uploaded video (Studio "Audio or video file (upload)", Dec 1): the
+ *  browser's own controls, in the same 16:9 box as a YouTube / Vimeo embed
+ *  (other shapes letterbox on black). Opened by "Play right now" (a click),
+ *  so the browser lets it start. */
+function VideoFilePlayer({ src, title }: { src: string; title: string }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    videoRef.current?.play().catch(() => {});
+  }, []);
+  return (
+    <div className="mt-3 aspect-video w-full overflow-hidden rounded-[4px] bg-black">
+      <video
+        ref={videoRef}
+        src={src}
+        title={title}
+        aria-label={title}
+        controls
+        playsInline
+        preload="metadata"
+        className="size-full object-contain"
+      />
+    </div>
+  );
+}
+
+/**
+ * The inline player (Close player hides it). Video episodes: the YouTube /
+ * Vimeo link, else an uploaded video, else audio. Audio episodes: the audio,
+ * else whichever video there is. An upload counts as video by its file type
+ * (podcastFromSanity), whatever the episode's Type says.
+ */
 function EpisodePlayer({ episode }: { episode: PodcastEpisode }) {
-  const embed =
-    episode.kind === "video" && episode.videoUrl ? parseVideoEmbed(episode.videoUrl) : null;
-  const audioSrc = episode.audioSrc;
-  const fallbackEmbed = !embed && !audioSrc && episode.videoUrl ? parseVideoEmbed(episode.videoUrl) : null;
-  const video = embed ?? fallbackEmbed;
+  const embed = episode.videoUrl ? parseVideoEmbed(episode.videoUrl) : null;
+  const { videoFile, audioSrc } = episode;
+  const media: { kind: "embed" | "file" | "audio"; src: string } | null =
+    episode.kind === "video"
+      ? embed
+        ? { kind: "embed", src: embed.src }
+        : videoFile
+          ? { kind: "file", src: videoFile }
+          : audioSrc
+            ? { kind: "audio", src: audioSrc }
+            : null
+      : audioSrc
+        ? { kind: "audio", src: audioSrc }
+        : embed
+          ? { kind: "embed", src: embed.src }
+          : videoFile
+            ? { kind: "file", src: videoFile }
+            : null;
 
   return (
     <div className="rounded-[8px] bg-[#e8dfc7] px-4 pb-4 pt-3 lg:px-5 lg:pb-5">
       <p className="text-[10px] font-bold uppercase leading-[1.5] text-[#3f191b]">Episode player</p>
-      {video ? (
+      {media?.kind === "embed" ? (
         <div className="mt-3 aspect-video w-full overflow-hidden rounded-[4px] bg-black">
           <iframe
-            src={withAutoplay(video.src)}
+            src={withAutoplay(media.src)}
             title={episode.title}
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
             allowFullScreen
             className="size-full"
           />
         </div>
-      ) : audioSrc ? (
-        <AudioPlayer src={audioSrc} title={episode.title} />
+      ) : media?.kind === "file" ? (
+        <VideoFilePlayer src={media.src} title={episode.title} />
+      ) : media?.kind === "audio" ? (
+        <AudioPlayer src={media.src} title={episode.title} />
       ) : null}
     </div>
   );

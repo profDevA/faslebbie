@@ -1,7 +1,15 @@
-import { redirect } from "next/navigation";
+import BlogsRoute, { blogsTabMetadata } from "@/components/BlogsRoute";
 
-// /blogs/media (no talk) → the .media tab. Without this the /blogs/[slug] route
-// would treat "media" as a blog post and 404.
+// /blogs/media — Words + Media on its .media tab (was /blogs?view=media; no
+// query strings since Dec 1 — Fas, Nov 20). A static folder, so "media" is
+// never read as a blog post by /blogs/[slug]. Talks: /blogs/media/<talk>.
+
+export const revalidate = 60;
+
+export function generateMetadata() {
+  return blogsTabMetadata();
+}
+
 export default function MediaIndexPage() {
-  redirect("/blogs?view=media");
+  return <BlogsRoute tab="media" />;
 }

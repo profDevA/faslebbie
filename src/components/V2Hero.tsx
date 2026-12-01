@@ -94,7 +94,18 @@ export default function V2Hero({ content }: { content?: HomeContentData }) {
       const nextFade = Math.max(fadeMax.current, ramp(0.06, 1, pv));
       fadeMax.current = nextFade;
       setFade(nextFade);
-      if (nextFade >= 0.99) sessionStorage.setItem(REVEAL_KEY, "1");
+      if (nextFade >= 0.99) {
+        sessionStorage.setItem(REVEAL_KEY, "1");
+        // Revealed: settle to the return-to-Home shell (normal height, no
+        // counter) so the 200vh intro track doesn't leave a screen of scroll
+        // with nothing moving (Fas, Nov 24 evening #13). The !introActive
+        // branch above pins scroll at the top; every layer here is fixed, so
+        // nothing visible jumps.
+        fadeMax.current = 1;
+        setFade(1);
+        setP(1);
+        setIntroActive(false);
+      }
     };
     if (window.scrollY) window.scrollTo(0, 0);
     onScroll();

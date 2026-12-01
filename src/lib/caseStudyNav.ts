@@ -34,7 +34,10 @@ export function parseWorkListingView(
 }
 
 export function workListingHref(view: WorkListingView | null): string {
-  if (view) return `/work?view=${view}`;
+  // .img is what /work opens on whenever .img is on (Studio Work Page), so it
+  // needs no ?view= (no query strings — Fas, Nov 20; Fas's bar showed
+  // /work?view=img on Nov 23). Only the .txt view (off since Nov 27) keeps one.
+  if (view === "txt") return `/work?view=${view}`;
   return "/work";
 }
 

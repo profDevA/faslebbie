@@ -28,7 +28,9 @@ export interface SiteBrand {
 /** Floating intro-video card (Site Settings → Intro video card). */
 export interface IntroCardData {
   videoSrc: string;
-  thumbnailSrc: string;
+  /** Optional since Dec 1 (Fas, Nov 24: "Can you make it not required?"):
+   *  without it the card shows the video's first frame. */
+  thumbnailSrc: string | null;
   kicker: string;
   text: string;
   /** Pill button — only when Studio has both a label and a link. */
@@ -77,8 +79,8 @@ const emptyContact: ContactCopy = {
 
 function mapIntroCard(data: SanitySiteSettings): IntroCardData | null {
   const videoSrc = data.introCardVideo?.trim();
-  const thumbnailSrc = data.introCardThumbnail?.trim();
-  if (data.introCardHidden || !videoSrc || !thumbnailSrc) return null;
+  const thumbnailSrc = data.introCardThumbnail?.trim() || null;
+  if (data.introCardHidden || !videoSrc) return null;
   const label = data.introCardButtonLabel?.trim();
   const href = data.introCardButtonHref?.trim();
   return {

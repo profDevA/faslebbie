@@ -699,6 +699,8 @@ export interface SanityMediaEntry {
   video?: string | null;
   videoFile?: string | null;
   thumb?: string | null;
+  /** Studio "Feature on the Media page" (Dec 1): takes the .media panel. */
+  featured?: boolean | null;
 }
 
 export interface SanityPublicationItem {
@@ -735,8 +737,8 @@ export interface SanityBlogsPage {
 export interface SanityPodcastPage {
   /** "Show podcast page" — only `true` turns the page on (podcastPageOn). */
   showPage?: boolean | null;
+  /** One image (texture + wordmark); heroLogo was dropped Dec 1. */
   heroImage?: string | null;
-  heroLogo?: string | null;
   tagline?: string;
   episodes?: {
     _key?: string;
@@ -747,7 +749,9 @@ export interface SanityPodcastPage {
     guests?: { name?: string; role?: string; photo?: string | null }[];
     about?: string;
     videoUrl?: string;
+    /** Uploaded audio or video file (URL) and its mimeType (Dec 1). */
     audioFile?: string | null;
+    audioFileType?: string | null;
     audioUrl?: string;
   }[];
   articles?: {

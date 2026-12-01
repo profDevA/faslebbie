@@ -106,6 +106,13 @@ const nextConfig: NextConfig = {
       // also work"). Old /casestudies links keep working (query kept).
       { source: "/casestudies", destination: "/work", permanent: true },
       { source: "/casestudies/:slug*", destination: "/work/:slug*", permanent: true },
+      // Design Again podcast (Dec 1, Fas: "The about will be the first
+      // thing"): About is the main address now, Episodes is …/episodes.
+      {
+        source: "/blogs/media/design-again-podcast/about",
+        destination: "/blogs/media/design-again-podcast",
+        permanent: true,
+      },
       // Old WordPress addresses (faslebbie.com before the rebuild), Nov 27.
       // None of these paths is a page here (checked against src/app), so no
       // live route changes. Trailing-slash forms work too: Next first drops

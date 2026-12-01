@@ -59,7 +59,7 @@ export default async function MediaItemRoute({ raw }: { raw: string }) {
         mediaFeatured={data.mediaFeatured}
         media={data.media}
         publications={data.publications}
-        viewFromUrl="media"
+        initialTab="media"
         initialMediaId={id}
         podcastPageOn={podcastPageOn}
       />

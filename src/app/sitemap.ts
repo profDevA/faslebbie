@@ -67,6 +67,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: url("/teaching"), changeFrequency: "monthly", priority: 0.8 },
     { url: url("/teaching/exhibition"), changeFrequency: "yearly", priority: 0.5 },
     { url: url("/blogs"), changeFrequency: "weekly", priority: 0.8 },
+    // Words + Media tabs, own addresses since Dec 1 (were ?view=).
+    { url: url("/blogs/publications"), changeFrequency: "monthly", priority: 0.6 },
+    { url: url("/blogs/media"), changeFrequency: "monthly", priority: 0.6 },
   ];
 
   const researchSections = researchSectionOrder
@@ -114,18 +117,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.5,
     }));
 
-  // Design Again podcast page (Nov 30), once switched on: Episodes always;
-  // Articles / About only once they have content (an empty About is a 404,
-  // empty Articles is the "No articles yet" screen).
+  // Design Again podcast page (Nov 30), once switched on. Since Dec 1 the
+  // main address is About (Episodes while About has no content, and then
+  // …/episodes would only repeat it, so it's left out); Articles only once
+  // it has items (empty = the "No articles yet" screen).
   const podcastData = podcastFromSanity(podcastPage, blogs.mediaFeatured);
   const podcast = podcastOn
     ? [
-        { url: url(PODCAST_TAB_PATHS.episodes), changeFrequency: "weekly" as const, priority: 0.6 },
+        { url: url(PODCAST_TAB_PATHS.about), changeFrequency: "weekly" as const, priority: 0.6 },
+        ...(podcastHasAbout(podcastData)
+          ? [{ url: url(PODCAST_TAB_PATHS.episodes), changeFrequency: "weekly" as const, priority: 0.6 }]
+          : []),
         ...(podcastData.articles.length
           ? [{ url: url(PODCAST_TAB_PATHS.articles), changeFrequency: "monthly" as const, priority: 0.5 }]
-          : []),
-        ...(podcastHasAbout(podcastData)
-          ? [{ url: url(PODCAST_TAB_PATHS.about), changeFrequency: "yearly" as const, priority: 0.5 }]
           : []),
       ]
     : [];

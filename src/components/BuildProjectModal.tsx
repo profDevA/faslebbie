@@ -13,6 +13,7 @@ import PopupShell, {
   PopupPagerButton,
 } from '@/components/PopupShell'
 import type { BuildCaseStudyDetail, BuildProject } from '@/lib/build'
+import { BUILD_VIEW_PATHS } from '@/lib/buildPaths'
 
 function CheckIcon({ done }: { done: boolean }) {
   return (
@@ -353,7 +354,7 @@ export default function BuildProjectModal({
       open={Boolean(openId)}
       onClose={onClose}
       label={project.title}
-      crumbs={[{ label: 'Build', href: '/build?view=img' }, { label: project.title }]}
+      crumbs={[{ label: 'Build', href: BUILD_VIEW_PATHS.img }, { label: project.title }]}
       bodyRef={shellScrollRef}
       bodyClassName="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-2 lg:overflow-hidden"
       footer={

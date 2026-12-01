@@ -2,6 +2,8 @@
 // Figma "Final Cleanup" 4O6ko9fovLnjtUJotdcgmx, page Media, green box
 // 1659:38133: All episodes 1620:18102, Ep 10 more info 1657:31950 / playing
 // 1657:32947, Articles 1630:23991, About 1657:34420, audio player 1657:33865.
+// Dec 1 (Fas, Nov 30 podcast call): tabs About · Episodes · Articles, the page
+// opens on About (1816:52283), one hero image, video uploads.
 // Content: Studio → "Design Again Podcast" (podcastPage). The title and the
 // tagline fallback come from Blogs & Media → Media → Design Again (featured).
 
@@ -17,24 +19,28 @@ export const PODCAST_PATH = `/blogs/media/${PODCAST_SLUG}`;
 /** Studio → Design Again Podcast → "Show podcast page" (Nov 30). Off, or no
  *  document yet = the site as before this page: the Media card opens the
  *  "Coming Soon" popup, PODCAST_PATH is that popup over Media, and the
- *  Articles / About addresses are 404s. */
+ *  Episodes / Articles addresses are 404s. */
 export function podcastPageOn(doc: SanityPodcastPage | null | undefined): boolean {
   return doc?.showPage === true;
 }
 
-export type PodcastTab = "episodes" | "articles" | "about";
+export type PodcastTab = "about" | "episodes" | "articles";
 
+/** Tab addresses (Dec 1, Fas: "The about will be the first thing"): the main
+ *  address is About, Episodes moved to /episodes. The old /about address
+ *  308s to the main one (next.config.ts). With no About content yet, the main
+ *  address shows Episodes (PodcastBody). */
 export const PODCAST_TAB_PATHS: Record<PodcastTab, string> = {
-  episodes: PODCAST_PATH,
+  about: PODCAST_PATH,
+  episodes: `${PODCAST_PATH}/episodes`,
   articles: `${PODCAST_PATH}/articles`,
-  about: `${PODCAST_PATH}/about`,
 };
 
 export function podcastTabFromPath(pathname: string | null | undefined): PodcastTab | null {
   const p = (pathname ?? "").replace(/\/$/, "");
+  if (p === PODCAST_TAB_PATHS.episodes) return "episodes";
   if (p === PODCAST_TAB_PATHS.articles) return "articles";
-  if (p === PODCAST_TAB_PATHS.about) return "about";
-  if (p === PODCAST_PATH) return "episodes";
+  if (p === PODCAST_PATH) return "about";
   return null;
 }
 
@@ -52,6 +58,9 @@ export type PodcastEpisode = {
   about: string;
   /** YouTube / Vimeo watch or embed link (video episodes). */
   videoUrl?: string;
+  /** Uploaded video (Studio "Audio or video file (upload)" holding a video/*
+   *  file, Dec 1). Plays in a <video> when there's no YouTube / Vimeo link. */
+  videoFile?: string;
   /** Uploaded audio file, else an external audio URL (audio episodes). */
   audioSrc?: string;
 };
@@ -81,8 +90,8 @@ export type PodcastSponsor = { key: string; name: string; logo?: string; url?: s
 export type PodcastData = {
   /** Breadcrumb / page title: the featured media title ("Design Again Podcast"). */
   title: string;
+  /** One image: texture + wordmark (Fas, Nov 30: "It's just one image. Always."). */
   heroImage?: string;
-  heroLogo?: string;
   tagline: string;
   episodes: PodcastEpisode[];
   articles: PodcastArticle[];
@@ -97,6 +106,14 @@ export type PodcastData = {
 };
 
 const t = (s: string | null | undefined) => s?.trim() ?? "";
+
+/** An uploaded episode file is a video: Sanity's mimeType (video/…), else the
+ *  file name's extension. */
+function isVideoFile(mimeType: string | null | undefined, url: string): boolean {
+  const m = t(mimeType).toLowerCase();
+  if (m) return m.startsWith("video/");
+  return /\.(mp4|m4v|mov|webm|ogv)(\?|#|$)/i.test(url);
+}
 
 /** Blank lines separate paragraphs in the Studio text field. */
 function paragraphs(text: string | null | undefined): string[] {
@@ -117,7 +134,12 @@ export function podcastFromSanity(
 ): PodcastData {
   const episodes: PodcastEpisode[] = (doc?.episodes ?? [])
     .map((e, i) => {
-      const audioSrc = t(e.audioFile) || t(e.audioUrl) || undefined;
+      // The one upload field takes audio or video (Dec 1); its file type
+      // decides which player gets it.
+      const file = t(e.audioFile);
+      const fileIsVideo = Boolean(file) && isVideoFile(e.audioFileType, file);
+      const videoFile = fileIsVideo ? file : undefined;
+      const audioSrc = (fileIsVideo ? "" : file) || t(e.audioUrl) || undefined;
       const videoUrl = t(e.videoUrl) || undefined;
       return {
         key: e._key || `ep-${i}`,
@@ -131,6 +153,7 @@ export function podcastFromSanity(
           .slice(0, 4),
         about: t(e.about),
         videoUrl,
+        videoFile,
         audioSrc,
       };
     })
@@ -173,7 +196,6 @@ export function podcastFromSanity(
   return {
     title: featured?.title || "Design Again Podcast",
     heroImage: t(doc?.heroImage) || undefined,
-    heroLogo: t(doc?.heroLogo) || undefined,
     tagline: t(doc?.tagline) || featured?.listingBlurb || "",
     episodes,
     articles,
@@ -214,9 +236,9 @@ export function podcastHasAbout(data: PodcastData): boolean {
   return Boolean(data.about.paragraphs.length || data.about.image || data.hosts.length);
 }
 
-/** An episode the card can play: a video link, or audio. */
+/** An episode the card can play: a video link, an uploaded video, or audio. */
 export function episodeIsPlayable(e: PodcastEpisode): boolean {
-  return e.kind === "video" ? Boolean(e.videoUrl || e.audioSrc) : Boolean(e.audioSrc || e.videoUrl);
+  return Boolean(e.videoUrl || e.videoFile || e.audioSrc);
 }
 
 /** "Play latest episode": the highest episode number, else the first listed. */

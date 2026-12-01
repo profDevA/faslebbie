@@ -43,6 +43,10 @@ export function siteMetadataFromSanity(
     ),
     title,
     description,
+    // Every page's canonical = its own address without the query string
+    // ("./" resolves against the request path; sheet PAGE TRACKER audit row
+    // 157). Pages inherit it from the root layout.
+    alternates: { canonical: "./" },
     icons: {
       icon: [
         { url: favicon, type: faviconType },

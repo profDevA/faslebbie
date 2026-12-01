@@ -7,6 +7,7 @@ import {
   CORE_EXPERIENCE_BAND_DESKTOP_DEFAULTS,
   CORE_EXPERIENCE_BAND_MOBILE_DEFAULTS,
   CORE_EXPERIENCE_POPUP_DEFAULTS,
+  HIGHLIGHT_REEL_BAND_DEFAULTS,
   REFLECTION_DEFAULTS,
 } from "@/lib/caseStudyDefaults";
 import { gapDefault, padDefaults } from "@/lib/appearanceSpacing";
@@ -283,7 +284,13 @@ export const STATS_APPEARANCE_DEFAULTS = {
 };
 
 /** §10 Highlight reel */
-export const HIGHLIGHT_REEL_APPEARANCE_DEFAULTS = bandAppearance("lg");
+/** A new highlights band starts as a grid: Figma's 156 / 156 (Dec 1; was the
+ *  'lg' preset 96 / 96). Render fallback: HIGHLIGHT_REEL_BAND_DEFAULTS. */
+export const HIGHLIGHT_REEL_APPEARANCE_DEFAULTS = {
+  ...bandAppearance("lg"),
+  paddingTop: HIGHLIGHT_REEL_BAND_DEFAULTS.paddingTop,
+  paddingBottom: HIGHLIGHT_REEL_BAND_DEFAULTS.paddingBottom,
+};
 
 /** Section _type → band appearance defaults (overlay / Coral popup baseline). */
 export const SECTION_APPEARANCE_DEFAULTS: Record<

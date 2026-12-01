@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import PagePortrait, { PORTRAIT_STICKY_TOP } from "@/components/PagePortrait";
 import BuildContent from "@/components/BuildContent";
 import BuildGallery from "@/components/BuildGallery";
@@ -8,52 +8,68 @@ import BuildProjectModal from "@/components/BuildProjectModal";
 import BuildWatermark from "@/components/BuildWatermark";
 import ViewToggle from "@/components/ViewToggle";
 import type { BuildContentData } from "@/lib/buildFromSanity";
+import {
+  BUILD_VIEW_PATHS,
+  BUILD_VIEWS,
+  buildViewFromPath,
+  type BuildView as View,
+} from "@/lib/buildPaths";
 import { LISTING_GRID, LISTING_SHELL, STICKY_UNDER_NAV } from "@/lib/navLayout";
 import { contentDrift, portraitDrift, revealBlur, revealOpacity } from "@/lib/reveal";
 import { useReveal } from "@/lib/useReveal";
 import { useScrollTopOnMount } from "@/lib/useScrollTopOnMount";
-import { usePersistedView } from "@/hooks/usePersistedView";
 import { usePopupRoute } from "@/hooks/usePopupRoute";
 
-type View = "txt" | "img";
-const VIEWS = ["txt", "img"] as const;
+/** The view in the address bar (a Back-restored page can differ from the route's). */
+function viewInAddressBar(): View | null {
+  if (typeof window === "undefined") return null;
+  return buildViewFromPath(window.location.pathname);
+}
 
 export default function BuildBody({
   content,
-  initialView = null,
+  initialView = "txt",
   initialProject = null,
 }: {
   content: BuildContentData;
-  initialView?: string | null;
+  /** The route's view: /build (.txt), /build/img (.img); a project popup opens on .txt. */
+  initialView?: View;
   initialProject?: string | null;
 }) {
   const intro = content.intro;
   const buildProjects = content.projects;
 
   useScrollTopOnMount();
-  const [view, setView] = usePersistedView<View>(
-    VIEWS,
-    "txt",
-    undefined,
-    initialView,
-  );
+  // Clean addresses since Dec 1 (no query strings — Fas, Nov 20; was
+  // ?view=img): switching swaps /build ↔ /build/img in place, like Teaching.
+  const [view, setViewState] = useState<View>(() => viewInAddressBar() ?? initialView);
+  const setView = (next: View) => {
+    setViewState(next);
+    const path = BUILD_VIEW_PATHS[next];
+    if (window.location.pathname !== path) window.history.replaceState(null, "", path);
+  };
+  // Back / Forward: read the view back from the address (a project popup's
+  // address keeps the view behind it).
+  useEffect(() => {
+    const sync = () => {
+      const v = viewInAddressBar();
+      if (v) setViewState(v);
+    };
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
   // Each project popup has an address, /build/<project> (Fas, Nov 19 QA: "I
   // don't see the URL changing for the build pages"): opening pushes it,
-  // Previous / Next replace it, closing goes back to /build, Back closes.
+  // Previous / Next replace it, closing goes back to the view's address
+  // (/build or /build/img), Back closes. Old /build?project=<id> links 308 to
+  // /build/<id> (app/build/page.tsx).
   const projectIds = useMemo(() => buildProjects.map((p) => p.id), [buildProjects]);
   const { openId, open, navigate, close } = usePopupRoute(
-    "/build",
+    BUILD_VIEW_PATHS.txt,
     projectIds,
     initialProject && projectIds.includes(initialProject) ? initialProject : null,
-    "/build",
+    BUILD_VIEW_PATHS[view],
   );
-  // Old /build?project=<id> links still open the popup; show the clean address.
-  useEffect(() => {
-    const id = new URL(window.location.href).searchParams.get("project");
-    if (id && projectIds.includes(id)) {
-      window.history.replaceState(null, "", `/build/${encodeURIComponent(id)}`);
-    }
-  }, [projectIds]);
   const { r, pin } = useReveal(view === "txt");
 
   const opacity = revealOpacity(r);
@@ -67,7 +83,7 @@ export default function BuildBody({
   };
 
   const viewToggle = (
-    <ViewToggle views={["txt", "img"] as const} value={view} onChange={switchView} />
+    <ViewToggle views={BUILD_VIEWS} value={view} onChange={switchView} />
   );
 
   return (

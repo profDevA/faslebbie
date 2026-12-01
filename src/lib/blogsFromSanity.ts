@@ -95,6 +95,7 @@ export function blogsFromSanity(
     detail: m.detail ?? "",
     description: m.description ?? "",
     themes: m.themes ?? [],
+    ...(m.featured === true ? { featured: true } : {}),
   }));
 
   const publications: PublicationsData = {

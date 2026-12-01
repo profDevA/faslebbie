@@ -5,21 +5,17 @@ import Nav from "@/components/Nav";
 import PodcastBody from "@/components/PodcastBody";
 import { blogsFromSanity } from "@/lib/blogsFromSanity";
 import { pageMetadataFromSanity } from "@/lib/pageMetadata";
-import {
-  PODCAST_SLUG,
-  podcastFromSanity,
-  podcastHasAbout,
-  podcastPageOn,
-  type PodcastTab,
-} from "@/lib/podcast";
+import { PODCAST_SLUG, podcastFromSanity, podcastPageOn, type PodcastTab } from "@/lib/podcast";
 import { getBlogsPage, getPodcastPage, getSiteSettings } from "@/sanity/fetch";
 
 // Shared by the three podcast routes (app/blogs/media/design-again-podcast:
-// page.tsx = Episodes, articles/page.tsx, about/page.tsx). One client body
-// renders all three tabs; switching tabs changes the address in place.
-// Studio "Show podcast page" off (or no document): the Episodes address is
-// the podcast's "Coming Soon" popup over Media, as before Nov 30
-// (MediaItemRoute, the [talk] page), and Articles / About are 404s.
+// page.tsx = About, the main address since Dec 1; episodes/page.tsx;
+// articles/page.tsx). The old …/about address 308s to the main one
+// (next.config.ts). One client body renders all three tabs; switching tabs
+// changes the address in place.
+// Studio "Show podcast page" off (or no document): the main address is the
+// podcast's "Coming Soon" popup over Media, as before Nov 30 (MediaItemRoute,
+// the [talk] page), and Episodes / Articles are 404s.
 
 async function loadPodcast() {
   const [doc, blogsPage] = await Promise.all([getPodcastPage(), getBlogsPage()]);
@@ -29,16 +25,21 @@ async function loadPodcast() {
   };
 }
 
+/** Page title prefix. The main address (About; Episodes while About has no
+ *  content) is the plain "Design Again Podcast — Words + Media — …". */
 const TAB_TITLE: Record<PodcastTab, string | null> = {
-  episodes: null,
+  about: null,
+  episodes: "Episodes",
   articles: "Articles",
-  about: "About the show",
 };
+
+/** The route at the main address (PODCAST_PATH). */
+const MAIN_TAB: PodcastTab = "about";
 
 export async function podcastMetadata(tab: PodcastTab): Promise<Metadata> {
   const [{ on, data }, site] = await Promise.all([loadPodcast(), getSiteSettings()]);
   if (!on) {
-    if (tab !== "episodes") notFound();
+    if (tab !== MAIN_TAB) notFound();
     return mediaItemMetadata(PODCAST_SLUG);
   }
   const prefix = TAB_TITLE[tab] ? `${TAB_TITLE[tab]} — ` : "";
@@ -53,11 +54,11 @@ export async function podcastMetadata(tab: PodcastTab): Promise<Metadata> {
 export default async function PodcastRoute({ tab }: { tab: PodcastTab }) {
   const { on, data } = await loadPodcast();
   if (!on) {
-    if (tab !== "episodes") notFound();
+    if (tab !== MAIN_TAB) notFound();
     return <MediaItemRoute raw={PODCAST_SLUG} />;
   }
-  // About is a tab only once it has content (Studio → Design Again Podcast).
-  if (tab === "about" && !podcastHasAbout(data)) notFound();
+  // About is a tab only once it has content (Studio → Design Again Podcast);
+  // until then the main address shows Episodes (PodcastBody falls back).
   return (
     <>
       <Nav dark />

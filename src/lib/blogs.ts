@@ -84,6 +84,9 @@ export type MediaItem = {
   detail: string; // "Spotify • Episode 32 • 2024"
   description: string;
   themes: string[]; // ["Design Systems", "Infrastructure", "Leadership"]
+  /** Studio "Feature on the Media page" (Fas, Nov 24; Dec 1): this talk takes
+   *  the .media panel and the podcast becomes the grid's first card. */
+  featured?: boolean;
 };
 
 /** Design Again hero on `.media` (Figma 3323:9065 / popup 3323:10268). */

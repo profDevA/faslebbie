@@ -898,9 +898,12 @@ export default function AboutContent({
       )}
 
       {/* Footer row: CV / Resume / LinkedIn (Fas 08/31 — Email removed). */}
-      {/* Figma 2562:36424 — CV / Resume / LinkedIn on #e3e3db pills. */}
+      {/* Figma 2562:36424 — CV / Resume / LinkedIn on #e3e3db pills. Phones:
+          the row (306 px) wraps instead of running off a screen narrower than
+          ~330 px (9 px sideways scroll at 320 — Fas, Nov 22/23 responsive
+          ask); one row as before from ~330 up. */}
       <div className="@container/about-links mt-8">
-        <div className="flex flex-nowrap items-center gap-1 text-inherit max-lg:gap-1 sm:gap-3 sm:text-[min(3.7cqw,32px)]">
+        <div className="flex flex-nowrap items-center gap-1 text-inherit max-lg:flex-wrap max-lg:gap-1 sm:gap-3 sm:text-[min(3.7cqw,32px)]">
           {links.map(link =>
             link.passwordProtected ? (
               <AboutFooterButton

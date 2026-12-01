@@ -398,21 +398,23 @@ export const BLOGS_PAGE_QUERY = defineQuery(`*[_type == "blogsPage"][0]{
     earlyAccessLabel, earlyAccessUrl,
     "heroImage": heroImage${img}
   },
-  media[]{ slug, format, title, platform, year, source, detail, description, themes, video, "videoFile": videoFile.asset->url, "thumb": thumb${img} },
+  media[]{ slug, format, title, platform, year, source, detail, description, themes, video, "videoFile": videoFile.asset->url, "thumb": thumb${img}, featured },
   ${seoProj}
 }`);
 
-// Design Again podcast page (/blogs/media/design-again-podcast[/articles|/about]).
+// Design Again podcast page (/blogs/media/design-again-podcast = About,
+// …/episodes, …/articles). One hero image since Dec 1 (heroLogo dropped);
+// the episode upload takes audio or video, told apart by its mimeType.
 export const PODCAST_PAGE_QUERY = defineQuery(`*[_type == "podcastPage"][0]{
   showPage,
   "heroImage": heroImage${img},
-  "heroLogo": heroLogo${img},
   tagline,
   episodes[]{
     _key, number, title, kind, duration,
     guests[]{ name, role, "photo": photo${img} },
     about, videoUrl,
     "audioFile": audioFile.asset->url,
+    "audioFileType": audioFile.asset->mimeType,
     audioUrl
   },
   articles[]{ _key, title, excerpt, author, date, "thumbnail": thumbnail${img}, url },

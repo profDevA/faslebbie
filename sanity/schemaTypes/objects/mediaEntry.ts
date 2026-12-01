@@ -6,6 +6,16 @@ export const mediaEntry = defineType({
   title: "Media entry",
   type: "object",
   fields: [
+    // Fas, Nov 24 call: "Anytime I can go on the back and select one, that
+    // becomes the feature one" (Dec 1). One at a time (blogsPage `media`).
+    defineField({
+      name: "featured",
+      title: "Feature on the Media page",
+      type: "boolean",
+      initialValue: false,
+      description:
+        "On = this talk takes the big panel on the left of Words + Media → .media, and the Design Again podcast moves into the grid as the first card. One talk at a time. All off = the podcast is featured.",
+    }),
     defineField({
       name: "slug",
       title: "Slug",
@@ -67,5 +77,12 @@ export const mediaEntry = defineType({
       options: { layout: "tags" },
     }),
   ],
-  preview: { select: { title: "title", subtitle: "format", media: "thumb" } },
+  preview: {
+    select: { title: "title", format: "format", featured: "featured", media: "thumb" },
+    prepare: ({ title, format, featured, media }) => ({
+      title,
+      subtitle: featured ? `${format ?? ""} · Featured on the Media page` : format,
+      media,
+    }),
+  },
 });

@@ -17,6 +17,7 @@ import {
 import { createPortal } from 'react-dom'
 import PagerBar from '@/components/PagerBar'
 import { SliderControls } from '@/components/PagerDots'
+import { PhonePairSlider } from '@/components/caseStudyView/PhonePairSlider'
 import PopupShell, { PopupDots, PopupPagerButton } from '@/components/PopupShell'
 import { CardSlider } from '@/components/caseStudyView/CardSlider'
 import { CaseStudyProse, withoutBlankProse } from '@/components/caseStudyView/Prose'
@@ -40,6 +41,7 @@ import {
   CS_TILE,
 } from '@/components/caseStudyView/constants'
 import {
+  CS_APPROACH_BAND_GUTTER,
   CS_WIDE_BAND_GUTTER,
   type CsTextAlign,
   csBandGutter,
@@ -101,6 +103,7 @@ import {
   CORE_EXPERIENCE_BAND_MOBILE_DEFAULTS,
   CORE_EXPERIENCE_BAND_MOBILE_GRID_DEFAULTS,
   CORE_EXPERIENCE_DESKTOP_GRID_BAND_GAPS,
+  HIGHLIGHT_REEL_BAND_DEFAULTS,
   HIGHLIGHT_REEL_GRID_DEFAULTS,
   HIGHLIGHT_REEL_SINGLE_DEFAULTS,
   HIGHLIGHT_REEL_COMPOSITE_DEFAULTS,
@@ -254,7 +257,11 @@ export default function CaseStudyView({
   return (
     <div className="cs-root cs-page min-h-screen bg-white reckless-prose text-black lg:flex lg:h-dvh lg:min-h-0 lg:flex-col lg:overflow-hidden">
       <div className="sticky top-0 z-50 shrink-0 border-b border-black/15 bg-white reckless-prose lg:static">
-        <div className="flex h-14 w-full shrink-0 items-center justify-between gap-4 px-5 sm:h-16 sm:px-8 lg:px-12">
+        {/* Desktop bar 80 with its 1px rule (79 + 1) and a black "Work", as in
+            Figma (Final Cleanup Census `261:46316`, END DESIGN Coral `6:28540`;
+            Fas's Nov 24 QA, CSQA Census #1, Dec 1). Was 64 + 1 and 55 % grey.
+            Phones / tablet unchanged; the ✕ size stays (Xian, Nov 24). */}
+        <div className="flex h-14 w-full shrink-0 items-center justify-between gap-4 px-5 sm:h-16 sm:px-8 lg:h-[79px] lg:px-12">
           <nav
             aria-label="Breadcrumb"
             className={`flex min-w-0 items-center gap-2 font-normal ${csUiText()}`}
@@ -262,7 +269,7 @@ export default function CaseStudyView({
             <Link
               href={listingHref}
               data-cursor="hover"
-              className="text-black/55 transition-colors hover:text-black"
+              className="text-black/55 transition-colors hover:text-black lg:text-black"
             >
               Work
             </Link>
@@ -1014,7 +1021,7 @@ function AccordionBlock({ section: s }: { section: Of<'accordionSection'> }) {
         style={sectionStyle(s.appearance, true, 'md', OVERVIEW_BAND_BACKGROUND)}
       >
         <div
-          className={`mx-auto grid w-full grid-cols-1 gap-8 px-5 sm:px-8 lg:grid-cols-2 lg:gap-12 lg:grid-rows-[1fr] ${CS_WIDE_BAND_GUTTER}`}
+          className={`mx-auto grid w-full grid-cols-1 gap-8 px-5 sm:px-8 lg:grid-cols-2 lg:gap-12 lg:grid-rows-[1fr] ${CS_APPROACH_BAND_GUTTER}`}
         >
         <div
           className={`order-2 flex flex-col justify-end lg:order-1 ${light ? 'text-white' : 'text-black'}`}
@@ -2736,6 +2743,55 @@ function DesktopMotionOldVsNew({
   const rows = (s.carousels ?? []).filter(r =>
     (r.slides ?? []).some(sl => sl.image),
   )
+  type OvnRow = (typeof rows)[number]
+  type OvnSlide = NonNullable<OvnRow['slides']>[number]
+  // Phones (Figma 626:20400, Q31 — Xian "yes", Nov 25): "Before" /
+  // "After" above each screen (mobile title tier, top → screen 50),
+  // screens up to 353 wide (were 292). Desktop unchanged (298:33681).
+  const screen = (
+    sl: OvnSlide | undefined,
+    which: string,
+    label: string,
+    rowTitle: string | undefined,
+  ) =>
+    sl?.image ? (
+      <div className="mx-auto w-full max-lg:max-w-[353px]">
+        <p className={`mb-[29px] text-left lg:hidden ${csSectionTitle()}`}>
+          {label}
+        </p>
+        {/* eslint-disable-next-line @next/next/no-img-element -- case-study art */}
+        <img
+          src={motionSlideSrc(sl.image)}
+          srcSet={motionSlideSrcSet(sl.image)}
+          sizes="(min-width: 1024px) 32vw, 100vw"
+          {...sanityUrlImageSize(sl.image)}
+          alt={sl.alt || `${which} — ${rowTitle || title || 'Old vs New'}`}
+          className="block h-auto w-full"
+        />
+      </div>
+    ) : null
+  const arrow = (
+    <div className="flex items-center justify-center max-lg:my-5 max-lg:h-[54.5px]">
+      <OldVsNewArrow className="w-[54.5px] shrink-0 max-lg:rotate-90 lg:w-[3.78vw]" />
+    </div>
+  )
+  const caption = (row: OvnRow, className: string) => {
+    const rowTitle = row.title?.trim()
+    return rowTitle || row.body?.length ? (
+      <div
+        className={`w-full text-left max-lg:max-w-[var(--ovn-cap-m)] ${className}`}
+        style={{ '--ovn-cap-m': `${d.captionMaxWidthPx}px` } as CSSProperties}
+      >
+        {rowTitle ? <h3 className={csSectionTitle()}>{rowTitle}</h3> : null}
+        {row.body?.length ? (
+          <CaseStudyProse
+            value={row.body}
+            className={`${rowTitle ? 'mt-4 lg:mt-3' : ''} ${csBodyText()}`}
+          />
+        ) : null}
+      </div>
+    ) : null
+  }
   return (
     <section
       className={`relative flex flex-col px-5 sm:px-8 lg:px-0 ${copyClass}`}
@@ -2746,58 +2802,41 @@ function DesktopMotionOldVsNew({
           {title}
         </h2>
       ) : null}
-      <div className="flex w-full flex-col gap-[105px] lg:gap-[3.88vw] lg:pl-[5.07vw]">
+      {/* Phones / tablet: one pair at a time, paged with the shared slider
+          controls (Israel's END DESIGN phone frame 42:31047, Nov 27 audit B
+          #8; was all pairs stacked, 2816 px at 375). Dec 1. */}
+      <PhonePairSlider
+        className="lg:hidden"
+        tone={lightText ? 'light' : 'dark'}
+        items={rows.map((row, i) => {
+          const [oldSlide, newSlide] = row.slides ?? []
+          const rowTitle = row.title?.trim()
+          return {
+            key: row._key ?? String(i),
+            media: (
+              <div className="flex flex-col items-center">
+                {screen(oldSlide, 'Old screen', 'Before', rowTitle)}
+                {arrow}
+                {screen(newSlide, 'New screen', 'After', rowTitle)}
+              </div>
+            ),
+            caption: caption(row, 'mt-5'),
+          }
+        })}
+      />
+      <div className="flex w-full flex-col gap-[105px] max-lg:hidden lg:gap-[3.88vw] lg:pl-[5.07vw]">
         {rows.map((row, i) => {
           const [oldSlide, newSlide] = row.slides ?? []
           const rowTitle = row.title?.trim()
-          // Phones (Figma 626:20400, Q31 — Xian "yes", Nov 25): "Before" /
-          // "After" above each screen (mobile title tier, top → screen 50),
-          // screens up to 353 wide (were 292). Desktop unchanged (298:33681).
-          const screen = (
-            sl: typeof oldSlide | undefined,
-            which: string,
-            label: string,
-          ) =>
-            sl?.image ? (
-              <div className="mx-auto w-full max-lg:max-w-[353px]">
-                <p className={`mb-[29px] text-left lg:hidden ${csSectionTitle()}`}>
-                  {label}
-                </p>
-                {/* eslint-disable-next-line @next/next/no-img-element -- case-study art */}
-                <img
-                  src={motionSlideSrc(sl.image)}
-                  srcSet={motionSlideSrcSet(sl.image)}
-                  sizes="(min-width: 1024px) 32vw, 100vw"
-                  {...sanityUrlImageSize(sl.image)}
-                  alt={sl.alt || `${which} — ${rowTitle || title || 'Old vs New'}`}
-                  className="block h-auto w-full"
-                />
-              </div>
-            ) : null
           return (
             <div
               key={row._key ?? i}
               className="flex flex-col items-center lg:grid lg:grid-cols-[29.87vw_4.92vw_31.28vw_24.7vw] lg:items-center"
             >
-              {screen(oldSlide, 'Old screen', 'Before')}
-              <div className="flex items-center justify-center max-lg:my-5 max-lg:h-[54.5px]">
-                <OldVsNewArrow className="w-[54.5px] shrink-0 max-lg:rotate-90 lg:w-[3.78vw]" />
-              </div>
-              {screen(newSlide, 'New screen', 'After')}
-              {rowTitle || row.body?.length ? (
-                <div
-                  className="w-full text-left max-lg:mt-[50px] max-lg:max-w-[var(--ovn-cap-m)] lg:pl-[2.89vw]"
-                  style={{ '--ovn-cap-m': `${d.captionMaxWidthPx}px` } as CSSProperties}
-                >
-                  {rowTitle ? <h3 className={csSectionTitle()}>{rowTitle}</h3> : null}
-                  {row.body?.length ? (
-                    <CaseStudyProse
-                      value={row.body}
-                      className={`${rowTitle ? 'mt-4 lg:mt-3' : ''} ${csBodyText()}`}
-                    />
-                  ) : null}
-                </div>
-              ) : null}
+              {screen(oldSlide, 'Old screen', 'Before', rowTitle)}
+              {arrow}
+              {screen(newSlide, 'New screen', 'After', rowTitle)}
+              {caption(row, 'max-lg:mt-[50px] lg:pl-[2.89vw]')}
             </div>
           )
         })}
@@ -3381,7 +3420,7 @@ function ShowcaseBlock({
         }}
       >
         {/* Desktop side margins 140 @1440 (Figma 25:23880; was the shared
-            CS_WIDE_BAND_GUTTER 3.5vw, which My Approach keeps). */}
+            CS_WIDE_BAND_GUTTER 3.5vw; My Approach has its own since Dec 1). */}
         <div
           className={`relative flex w-full flex-col ${SECTION_GAP_CLASS} px-4 max-lg:!gap-[45px] sm:px-16 lg:px-[9.72vw]`}
           style={sectionGapStyle(s.appearance, gapDefault('lg', false), true)}
@@ -4295,7 +4334,18 @@ function MotionShowcaseMobileFlowStackBand({
   return (
     <section
       className={`${csBandGutter()}`}
-      style={sectionStyle(s.appearance, true, 'lg', MOTION_BG)}
+      style={{
+        ...bandStyle(s.appearance, MOTION_BG),
+        // Title 70 below the top (END DESIGN Coral / Census); Studio wins when set.
+        ...sectionPadStyle(
+          s.appearance,
+          {
+            paddingTop: MOTION_MOBILE_FLOW_STACK.bandPaddingTopDesktopPx,
+            paddingBottom: MOTION_MOBILE_FLOW_STACK.bandPaddingBottomDesktopPx,
+          },
+          true,
+        ),
+      }}
     >
       {s.sectionTitle && (
         <h2
@@ -4835,14 +4885,26 @@ function HighlightReelBlock({ section: s }: { section: Of<'highlightReel'> }) {
     typeof s.compositeMaxWidth === 'number' && s.compositeMaxWidth >= 320
       ? s.compositeMaxWidth
       : HIGHLIGHT_REEL_COMPOSITE_DEFAULTS.maxWidth
+  // Grid bands: Figma's desktop rhythm (156 / 156, title gap 50 —
+  // HIGHLIGHT_REEL_BAND_DEFAULTS). Studio padding still wins when set.
+  const grid = !composite && !single
   return (
     <section
       data-cs-m="highlights"
       className={csBandGutter()}
-      style={sectionStyle(s.appearance, true, 'lg')}
+      style={
+        grid
+          ? {
+              ...bandStyle(s.appearance),
+              ...sectionPadStyle(s.appearance, HIGHLIGHT_REEL_BAND_DEFAULTS, true),
+            }
+          : sectionStyle(s.appearance, true, 'lg')
+      }
     >
       {s.sectionTitle && (
-        <h2 className={`mb-[29px] text-center lg:mb-16 ${csSectionTitle()}`}>
+        <h2
+          className={`mb-[29px] text-center ${grid ? 'lg:mb-[50px]' : 'lg:mb-16'} ${csSectionTitle()}`}
+        >
           {s.sectionTitle}
         </h2>
       )}
@@ -4871,10 +4933,15 @@ function HighlightReelBlock({ section: s }: { section: Of<'highlightReel'> }) {
         />
       ) : (
         <>
-          {/* Mobile 2×n — full grid (Figma 2×3); no dense-grid See more (CE/artifacts only). */}
+          {/* Phones + tablet, Fas "three, two, one" (Nov 30 team call): 1 per row
+              below 640, 2 per row 640–1023 filling the band (Fas at 743: "extend
+              all the way here and make these bigger"), capped at 812 so a tile
+              never passes the 1440 desktop tile (397). Side margins = the band
+              gutter (20 / 32); gap = Studio "Grid gap" (18), as on desktop. All
+              cells, no See more. ≥ 1024 uses the desktop grid below. */}
           <div
-            className="mx-auto grid w-full max-w-[338px] grid-cols-2 lg:hidden"
-            style={{ columnGap: 8, rowGap: 6 }}
+            className="mx-auto grid w-full grid-cols-1 sm:max-w-[812px] sm:grid-cols-2 lg:hidden"
+            style={{ gap: gridGap }}
           >
             {cells.map((c, i) => (
               <HighlightCellView
@@ -5784,14 +5851,33 @@ function CenterSlider({
   // every 398.5 (51 apart), the centre one 380 × 677 (×1.2068), the outer ring
   // 280 × 498 (×0.8877) pulled 50 in so it also sits 51 from its neighbour.
   // Sized from the band width up to 1440, then the 1440 sizes stay (centred).
-  // Phones / tablets keep the old 1- / 3- / 5-up slider.
+  // Phones (< 575, Dec 1 — mobile QA R10, Figma END DESIGN Galderma phone
+  // `6:107067` / Final Cleanup `65:10844` @393): centre 227 × 404 (×1.2337 of
+  // a 184 slide), one every 233, so both neighbours peek ~55 px with a ~28 px
+  // gap; was one 385-wide slide cut at both edges. Tablets (575–1023) keep
+  // the old 3-up slider.
+  const phone = !desktop && visible === 1
   const geoW = Math.min(viewportW, 1440)
-  const gapPx = viewportW > 0 ? (desktop ? geoW * 0.02892 : viewportW * 0.015) : 0
-  const slideW = viewportW > 0 ? (desktop ? geoW * 0.27674 : viewportW / visible) : 0
+  const gapPx =
+    viewportW > 0
+      ? desktop
+        ? geoW * 0.02892
+        : phone
+          ? viewportW * 0.06235
+          : viewportW * 0.015
+      : 0
+  const slideW =
+    viewportW > 0
+      ? desktop
+        ? geoW * 0.27674
+        : phone
+          ? viewportW * 0.5929
+          : viewportW / visible
+      : 0
   const translateX = viewportW > 0 ? viewportW / 2 - (index + 0.5) * slideW : 0
   const realIdx = n > 0 ? ((index % n) + n) % n : 0
   const slideTransform = (d: number) => {
-    if (!desktop) return d === 0 ? 'scale(1.15)' : 'scale(1)'
+    if (!desktop) return d === 0 ? (phone ? 'scale(1.2337)' : 'scale(1.15)') : 'scale(1)'
     if (d === 0) return 'scale(1.2068)'
     if (Math.abs(d) === 1) return 'scale(1)'
     return `translateX(${-Math.sign(d) * geoW * 0.03486}px) scale(0.8877)`
@@ -5801,7 +5887,8 @@ function CenterSlider({
     <div className="cs-center-slider relative w-full pt-[max(3.5vw,48px)] pb-[3vw] lg:pt-[min(15.56vw,224px)] lg:pb-[min(2.29vw,33px)]">
       <div
         ref={viewportRef}
-        className="overflow-x-hidden overflow-y-visible py-[2vw] lg:py-[min(4.03vw,58px)]"
+        // Phones: room for the ×1.2337 centre above / below (9.75vw).
+        className={`overflow-x-hidden overflow-y-visible lg:py-[min(4.03vw,58px)] ${phone ? 'py-[10vw]' : 'py-[2vw]'}`}
       >
         <div
           className="flex items-center"
@@ -5844,7 +5931,7 @@ function CenterSlider({
                 }}
               >
                 <div
-                  className="relative w-full overflow-hidden pt-[150%] transition-transform duration-800 ease-in-out lg:pt-[178.16%]"
+                  className={`relative w-full overflow-hidden transition-transform duration-800 ease-in-out lg:pt-[178.16%] ${phone ? 'pt-[178.16%]' : 'pt-[150%]'}`}
                   style={{ transform: slideTransform(i - index) }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- case-study art */}
