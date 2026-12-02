@@ -573,7 +573,15 @@ const NO_VIDEO_SIZES: VideoSizes = {}
 /** Video URL → width × height from the file (server, `src/sanity/videoSize.ts`). */
 const VideoSizeContext = createContext<VideoSizes>(NO_VIDEO_SIZES)
 
-/** Case-study native video — autoplay muted loop; optional mute chip (overview only). */
+/** `object-position` part (computed: "50%", "0px"…) → offset inside `free` px. */
+function objectPositionOffset(value: string | undefined, free: number) {
+  if (value?.endsWith('%')) return (free * parseFloat(value)) / 100
+  if (value?.endsWith('px')) return parseFloat(value)
+  return free / 2
+}
+
+/** Case-study native video — autoplay muted loop, plays only while in view.
+ *  A file with a sound track gets a sound button (below). */
 function CsOverviewVideo({
   src,
   className,
@@ -582,21 +590,27 @@ function CsOverviewVideo({
    *  device exports as a rectangle; Xian Nov 4: "remove it everywhere"). */
   showFrame = false,
   poster,
-  /** Off unless a caller opts in. Figma has no Unmute chip; it sat on the phone. */
-  showMuteControl = false,
 }: {
   src: string
   className?: string
   style?: CSSProperties
   showFrame?: boolean
   poster?: string
-  showMuteControl?: boolean
 }) {
   const ref = useRef<HTMLVideoElement>(null)
   const size = useContext(VideoSizeContext)[src]
+  /** The file has a sound track (read on the server with its size,
+   *  `videoSize.ts`): Fas, Dec 1 — "whenever we upload video, the user should
+   *  have the option" to mute / unmute. Automatic, no Studio switch; a video
+   *  exported without sound gets no button. */
+  const hasSound = size?.[2] === true
   const [muted, setMuted] = useState(true)
   const [inView, setInView] = useState(false)
   const [armed, setArmed] = useState(false)
+  /** The drawn picture's bottom-right corner, as right / bottom offsets in the
+   *  wrapper — the button sits on the video, never on the bars around an
+   *  `object-contain` video or on the band beside it. */
+  const [corner, setCorner] = useState<{ right: number; bottom: number } | null>(null)
   useEffect(() => {
     const v = ref.current
     if (!v) return
@@ -619,9 +633,65 @@ function CsOverviewVideo({
     const v = ref.current
     if (!v) return
     v.muted = muted
-    if (inView && armed) void v.play().catch(() => {})
-    else v.pause()
+    if (inView && armed) {
+      v.play().catch((e: unknown) => {
+        // The browser refused sound without a tap (iPhone, back in view after
+        // a scroll): play muted and show the button as muted.
+        if (!v.muted && e instanceof DOMException && e.name === 'NotAllowedError') {
+          setMuted(true)
+        }
+      })
+    } else v.pause()
   }, [src, muted, inView, armed])
+  useEffect(() => {
+    const v = ref.current
+    const box = v?.parentElement
+    if (!hasSound || !size || !v || !box) return
+    // Runs on the first observation too; the hidden phone / desktop twin
+    // (0 × 0) waits until it shows.
+    const place = () => {
+      const vw = v.offsetWidth
+      const vh = v.offsetHeight
+      if (!vw || !vh) return
+      let w = vw
+      let h = vh
+      let x = 0
+      let y = 0
+      const css = getComputedStyle(v)
+      if (css.objectFit === 'contain' || css.objectFit === 'scale-down') {
+        const ratio = size[0] / size[1]
+        if (vw / vh > ratio) w = vh * ratio
+        else h = vw / ratio
+        const [px, py] = css.objectPosition.split(' ')
+        x = objectPositionOffset(px, vw - w)
+        y = objectPositionOffset(py, vh - h)
+      }
+      const right = Math.max(0, Math.round(box.clientWidth - (v.offsetLeft + x + w)))
+      const bottom = Math.max(0, Math.round(box.clientHeight - (v.offsetTop + y + h)))
+      setCorner(c => (c && c.right === right && c.bottom === bottom ? c : { right, bottom }))
+    }
+    const ro = new ResizeObserver(place)
+    ro.observe(v)
+    ro.observe(box)
+    return () => ro.disconnect()
+  }, [hasSound, size])
+  const toggleSound = () => {
+    const v = ref.current
+    const next = !muted
+    if (v) {
+      // Inside the tap, where every browser allows sound.
+      v.muted = next
+      if (!next && inView && armed) {
+        v.play().catch((e: unknown) => {
+          if (e instanceof DOMException && e.name === 'NotAllowedError') {
+            v.muted = true
+            setMuted(true)
+          }
+        })
+      }
+    }
+    setMuted(next)
+  }
   return (
     <div
       className={`relative h-full w-full ${showFrame ? 'ring-1 ring-black/15' : ''}`}
@@ -644,15 +714,35 @@ function CsOverviewVideo({
         className={className}
         style={size ? { aspectRatio: `${size[0]} / ${size[1]}` } : undefined}
       />
-      {showMuteControl ? (
+      {/* Sound button (Fas, Dec 1; Xian: "a small 'Sound on / Sound off'
+          button in the corner of the video"): starts muted — browsers only
+          autoplay muted — one tap = sound. 12 px in from the picture's
+          bottom-right corner on every width. The label names the action.
+          Phones / tablets: 46 px tall tap area around the 30 px pill; the equal
+          negative margin keeps the pill where it is (site rule, Nov 26).
+          Pointer down stops here so a slider around the video doesn't take
+          the tap as a drag. Hidden until placed (first paint, hidden twin). */}
+      {hasSound ? (
         <button
           type="button"
-          aria-label={muted ? 'Unmute video' : 'Mute video'}
+          aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+          aria-pressed={!muted}
           data-cursor="hover"
-          onClick={() => setMuted(m => !m)}
-          className="absolute bottom-3 right-3 z-10 rounded-full bg-black/55 px-3 py-1.5 font-grotesk text-[12px] font-normal uppercase tracking-wide text-white backdrop-blur-sm transition-opacity hover:opacity-80"
+          onPointerDown={e => e.stopPropagation()}
+          onClick={e => {
+            e.stopPropagation()
+            toggleSound()
+          }}
+          className="absolute z-10 block transition-opacity hover:opacity-80 max-lg:-m-2 max-lg:p-2"
+          style={
+            corner
+              ? { right: corner.right + 12, bottom: corner.bottom + 12 }
+              : { right: 12, bottom: 12, visibility: 'hidden' }
+          }
         >
-          {muted ? 'Unmute' : 'Mute'}
+          <span className="block whitespace-nowrap rounded-full bg-black/55 px-3 py-1.5 font-grotesk text-[12px] font-normal uppercase leading-[18px] tracking-wide text-white backdrop-blur-sm">
+            {muted ? 'Sound on' : 'Sound off'}
+          </span>
         </button>
       ) : null}
     </div>
@@ -2592,7 +2682,6 @@ function DesktopMotionKpeBand({
                   src={s.videoFile!}
                   poster={s.posterImage}
                   showFrame={false}
-                  showMuteControl={false}
                   className="block h-auto w-full"
                 />
               )
@@ -2935,7 +3024,6 @@ function DesktopMotionShowcaseBlock({
                   <CsOverviewVideo
                     src={s.videoFile!}
                     poster={s.posterImage}
-                    showMuteControl={false}
                     className="block h-auto w-full"
                   />
                 )
@@ -3327,7 +3415,6 @@ function MediaUnit({ item }: { item: MediaItem }) {
       return (
         <CsOverviewVideo
           src={item.videoFile}
-          showMuteControl={false}
           className="block h-auto w-full"
         />
       )
@@ -3835,7 +3922,6 @@ function PhoneRowMedia({
           src={videoSrc}
           poster={videoPoster}
           showFrame={false}
-          showMuteControl={false}
           className={mediaClass}
           style={mediaStyle}
         />
@@ -4098,7 +4184,6 @@ function CrossFunctionalDeviceMedia({
           src={videoSrc}
           poster={videoPoster}
           showFrame={false}
-          showMuteControl={false}
           className={mediaClass}
           style={mediaStyle}
         />
@@ -4277,7 +4362,6 @@ function FeaturedDeviceMedia({
         src={videoSrc}
         poster={videoPoster}
         showFrame={false}
-        showMuteControl={false}
         className={`block h-auto w-full ${frame.className}`}
         style={frame.style}
       />
@@ -4800,7 +4884,6 @@ function DeviceMedia({
         src={videoSrc}
         poster={videoPoster}
         showFrame={false}
-        showMuteControl={false}
         className="block h-auto w-full"
       />
     )
@@ -5061,7 +5144,6 @@ function HighlightVideoCardView({
                 src={src}
                 poster={cell.posterImage}
                 showFrame={false}
-                showMuteControl={false}
                 className={media}
               />
             )}
@@ -5231,7 +5313,6 @@ function HighlightCellView({
                 src={motionSrc}
                 poster={cell.posterImage || stillSrc}
                 showFrame={false}
-                showMuteControl={false}
                 className={mediaClass}
               />
             )

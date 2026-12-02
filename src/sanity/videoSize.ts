@@ -16,6 +16,15 @@ import type { VideoSize, VideoSizes } from "./types";
  * Sanity file URLs carry the file's sha1, so a URL never changes: a size is
  * cached in memory for the life of the server. A probe that fails or is slow
  * leaves that video unreserved (the old behaviour) until a later visit.
+ *
+ * The same bytes say whether the file has a sound track (Fas, Dec 1: "whenever
+ * we upload video, the user should have the option" to unmute): an MP4 `trak`
+ * whose `mdia/hdlr` is `soun`, a WebM TrackEntry of type 2 (audio). Then the
+ * size carries a third value, `true`, and `CsOverviewVideo` shows its sound
+ * button. A header that doesn't say counts as no sound (no button). In a long
+ * MP4 the video `trak` (its frame tables) can fill the first 16 KB, so the
+ * audio `trak` behind it is read with one more 2 KB request at the offset the
+ * box sizes give (Memory Tubes Overview: byte 111,745 of a 259 KB moov).
  */
 
 const SANITY_VIDEO_URL =
@@ -27,6 +36,10 @@ const HEAD_BYTES = 16 * 1024;
 const PROBE_TIMEOUT_MS = 15000;
 /** The page waits at most this long; slower probes finish for the next visit. */
 const PAGE_BUDGET_MS = 1500;
+/** MP4 boxes past the head looked at for an audio track: up to this many
+ *  reads of this many bytes each (a `trak`'s `hdlr` sits in its first ~300). */
+const MP4_MORE_BOXES = 4;
+const MP4_BOX_PEEK_BYTES = 2048;
 
 const sizes = new Map<string, Promise<VideoSize | null>>();
 
@@ -75,29 +88,72 @@ function probe(url: string): Promise<VideoSize | null> {
 }
 
 async function readSize(url: string): Promise<VideoSize | null> {
-  const b = await readHead(url);
-  const size =
-    b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3
-      ? webmSize(b)
-      : mp4Size(b);
-  return size && size[0] > 0 && size[1] > 0 ? size : null;
+  const b = await readBytes(url, 0, HEAD_BYTES);
+  const webm = b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3;
+  const info = webm ? webmInfo(b) : mp4Info(b);
+  const { size } = info;
+  if (!size || size[0] <= 0 || size[1] <= 0) return null;
+  let sound = info.sound;
+  if (!sound && info.moovNext && info.moovEnd) {
+    sound = await mp4SoundPastHead(url, info.moovNext, info.moovEnd).catch(() => {
+      sizes.delete(url); // network trouble: the size stands; sound is read again next visit
+      return false;
+    });
+  }
+  return sound ? [size[0], size[1], true] : size;
 }
 
-/** The file's first HEAD_BYTES. Plain `node:https`, not Next's `fetch`: through
- *  `fetch`, a probe still running when the page had rendered never reached the
- *  cache (Galderma's two KPE files stayed unsized on every visit in dev, Nov 25),
- *  and Next doesn't keep 206 responses in its fetch cache anyway. */
-function readHead(url: string): Promise<Uint8Array> {
+/** Picture size of the first video track, and whether any track is audio.
+ *  MP4 only: `moovNext` = where the first `moov` child past the bytes read
+ *  starts, `moovEnd` = where the `moov` ends (file offsets). */
+type HeadInfo = {
+  size: VideoSize | null;
+  sound: boolean;
+  moovNext?: number;
+  moovEnd?: number;
+};
+
+/** The `moov` children from `from` to `moovEnd`, each read on its own (its
+ *  first MP4_BOX_PEEK_BYTES): true at the first `trak` whose handler is `soun`. */
+async function mp4SoundPastHead(url: string, from: number, moovEnd: number) {
+  let at = from;
+  for (let n = 0; n < MP4_MORE_BOXES && at + 8 <= moovEnd; n++) {
+    const b = await readBytes(url, at, MP4_BOX_PEEK_BYTES);
+    if (b.length < 8) return false;
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    let size = dv.getUint32(0);
+    let header = 8;
+    if (size === 1) {
+      if (b.length < 16) return false;
+      size = dv.getUint32(8) * 2 ** 32 + dv.getUint32(12);
+      header = 16;
+    } else if (size === 0) size = moovEnd - at;
+    if (size < header) return false;
+    const type = String.fromCharCode(b[4], b[5], b[6], b[7]);
+    if (type === "trak" && mp4Info(b).sound) return true;
+    at += size;
+  }
+  return false;
+}
+
+/** `length` bytes of the file from `start`. Plain `node:https`, not Next's
+ *  `fetch`: through `fetch`, a probe still running when the page had rendered
+ *  never reached the cache (Galderma's two KPE files stayed unsized on every
+ *  visit in dev, Nov 25), and Next doesn't keep 206 responses in its fetch
+ *  cache anyway. */
+function readBytes(url: string, start: number, length: number): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let n = 0;
     const done = () =>
-      resolve(new Uint8Array(Buffer.concat(chunks)).subarray(0, HEAD_BYTES));
+      resolve(new Uint8Array(Buffer.concat(chunks)).subarray(0, length));
     const req = get(
       url,
-      { headers: { Range: `bytes=0-${HEAD_BYTES - 1}` }, timeout: PROBE_TIMEOUT_MS },
+      { headers: { Range: `bytes=${start}-${start + length - 1}` }, timeout: PROBE_TIMEOUT_MS },
       (res) => {
-        if (res.statusCode !== 200 && res.statusCode !== 206) {
+        // 200 = the server ignored Range and sends the file from byte 0: fine
+        // for the head, wrong bytes for any other offset.
+        if (res.statusCode !== 206 && !(res.statusCode === 200 && start === 0)) {
           res.resume();
           reject(new Error(`HTTP ${res.statusCode}`));
           return;
@@ -106,7 +162,7 @@ function readHead(url: string): Promise<Uint8Array> {
           chunks.push(chunk);
           n += chunk.length;
           // A server that ignores Range sends the whole file: stop at the head.
-          if (n >= HEAD_BYTES) {
+          if (n >= length) {
             done();
             req.destroy();
           }
@@ -153,47 +209,69 @@ const EBML_PIXEL_W = 0xb0;
 const EBML_PIXEL_H = 0xba;
 const EBML_DISPLAY_W = 0x54b0;
 const EBML_DISPLAY_H = 0x54ba;
+const EBML_TRACK_TYPE = 0x83;
+const EBML_CODEC_ID = 0x86;
+/** TrackType 2 = audio (Matroska spec). */
+const EBML_TRACK_AUDIO = 2;
 const EBML_DESCEND = new Set([EBML_SEGMENT, EBML_TRACKS, EBML_TRACK_ENTRY, EBML_VIDEO]);
 
-function webmSize(b: Uint8Array): VideoSize | null {
-  const px = { w: 0, h: 0, dw: 0, dh: 0 };
-  const walk = (start: number, end: number): boolean => {
+function webmInfo(b: Uint8Array): HeadInfo {
+  let size: VideoSize | null = null;
+  let sound = false;
+  let px = { w: 0, h: 0, dw: 0, dh: 0 };
+  /** false = stop: the frames have started or an element can't be skipped. */
+  const walk = (start: number, end: number, parent: number): boolean => {
     let i = start;
     while (i < end && i < b.length) {
       const id = readVint(b, i, true);
-      const size = id && readVint(b, i + id.len, false);
-      if (!id || !size) return false;
-      const body = i + id.len + size.len;
+      const len = id && readVint(b, i + id.len, false);
+      if (!id || !len) return false;
+      const body = i + id.len + len.len;
       // Clusters (the frames) come after Tracks: nothing more to find.
       if (id.value === EBML_CLUSTER) return false;
       if (EBML_DESCEND.has(id.value)) {
-        const bodyEnd = size.unknownSize ? end : Math.min(end, body + size.value);
-        if (walk(body, bodyEnd)) return true;
-      } else if (id.value === EBML_PIXEL_W) px.w = readUint(b, body, size.value);
-      else if (id.value === EBML_PIXEL_H) px.h = readUint(b, body, size.value);
-      else if (id.value === EBML_DISPLAY_W) px.dw = readUint(b, body, size.value);
-      else if (id.value === EBML_DISPLAY_H) px.dh = readUint(b, body, size.value);
-      if (id.value === EBML_VIDEO && px.w && px.h) return true;
-      if (size.unknownSize) return false;
-      i = body + size.value;
+        const bodyEnd = len.unknownSize ? end : Math.min(end, body + len.value);
+        if (id.value === EBML_VIDEO) px = { w: 0, h: 0, dw: 0, dh: 0 };
+        const more = walk(body, bodyEnd, id.value);
+        // The first video track sets the size; the browser draws the display
+        // size when the file sets one.
+        if (id.value === EBML_VIDEO && !size && px.w && px.h) {
+          size = px.dw && px.dh ? [px.dw, px.dh] : [px.w, px.h];
+        }
+        if (!more) return false;
+      } else if (id.value === EBML_PIXEL_W) px.w = readUint(b, body, len.value);
+      else if (id.value === EBML_PIXEL_H) px.h = readUint(b, body, len.value);
+      else if (id.value === EBML_DISPLAY_W) px.dw = readUint(b, body, len.value);
+      else if (id.value === EBML_DISPLAY_H) px.dh = readUint(b, body, len.value);
+      else if (parent === EBML_TRACK_ENTRY) {
+        if (id.value === EBML_TRACK_TYPE && readUint(b, body, len.value) === EBML_TRACK_AUDIO) {
+          sound = true;
+        } else if (id.value === EBML_CODEC_ID && b[body] === 0x41 && b[body + 1] === 0x5f) {
+          sound = true; // CodecID "A_…" (A_OPUS, A_VORBIS, A_AAC)
+        }
+      }
+      if (len.unknownSize) return false;
+      i = body + len.value;
     }
-    return false;
+    return true;
   };
-  walk(0, b.length);
-  // The browser draws the display size when the file sets one.
-  if (px.dw && px.dh) return [px.dw, px.dh];
-  return px.w && px.h ? [px.w, px.h] : null;
+  walk(0, b.length, 0);
+  return { size, sound };
 }
 
 // ── MP4 / QuickTime ──────────────────────────────────────────────────────────
 
-/** First track header (`moov` → `trak` → `tkhd`) with a picture size. */
-function mp4Size(b: Uint8Array): VideoSize | null {
+/** First track header (`moov` → `trak` → `tkhd`) with a picture size; sound
+ *  when a track's media handler (`trak` → `mdia` → `hdlr`) is `soun`. */
+function mp4Info(b: Uint8Array): HeadInfo {
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   let found: VideoSize | null = null;
-  const walk = (start: number, end: number) => {
+  let sound = false;
+  let moovEnd = 0;
+  let moovNext = 0;
+  const walk = (start: number, end: number, parent = "") => {
     let i = start;
-    while (!found && i + 8 <= end) {
+    while (i + 8 <= end) {
       let size = dv.getUint32(i);
       const type = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
       let header = 8;
@@ -203,9 +281,17 @@ function mp4Size(b: Uint8Array): VideoSize | null {
         header = 16;
       } else if (size === 0) size = end - i;
       if (size < header) return;
-      if (type === "moov" || type === "trak") {
-        walk(i + header, Math.min(end, i + size));
-      } else if (type === "tkhd") {
+      if (type === "moov" && !moovEnd) moovEnd = i + size;
+      if (type === "moov" || type === "trak" || type === "mdia") {
+        walk(i + header, Math.min(end, i + size), type);
+      } else if (type === "hdlr") {
+        // version + flags 4, pre_defined 4 (QuickTime: component type), then
+        // the handler type: "vide", "soun", "tmcd"…
+        const h = i + header + 8;
+        if (h + 4 <= end && String.fromCharCode(b[h], b[h + 1], b[h + 2], b[h + 3]) === "soun") {
+          sound = true;
+        }
+      } else if (!found && type === "tkhd") {
         // version + flags 4, times + track id (v0 20 / v1 32), reserved 8,
         // layer / group / volume / reserved 8, matrix 36, width + height (16.16).
         const v = b[i + header];
@@ -223,7 +309,9 @@ function mp4Size(b: Uint8Array): VideoSize | null {
       }
       i += size;
     }
+    // The moov goes on past the bytes read: its next child starts at `i`.
+    if (parent === "moov" && !moovNext && i + 8 <= moovEnd) moovNext = i;
   };
   walk(0, b.length);
-  return found;
+  return { size: found, sound, moovNext, moovEnd };
 }

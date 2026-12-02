@@ -397,8 +397,9 @@ export interface Study extends StudyCard {
   sections: Section[];
 }
 
-/** A video's width × height, read from the file (`src/sanity/videoSize.ts`). */
-export type VideoSize = readonly [width: number, height: number];
+/** A video's width × height, read from the file (`src/sanity/videoSize.ts`);
+ *  a third value `true` when the file has a sound track (sound button, Dec 1). */
+export type VideoSize = readonly [width: number, height: number, hasSound?: true];
 /** Video URL → size, for every video in a study (QA X1, Nov 25). */
 export type VideoSizes = Record<string, VideoSize>;
 
