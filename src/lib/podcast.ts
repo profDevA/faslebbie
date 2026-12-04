@@ -76,6 +76,8 @@ export type PodcastArticle = {
   url?: string;
 };
 
+export type PodcastHostLink = { key: string; label: string; url?: string };
+
 export type PodcastHost = {
   key: string;
   label: string;
@@ -83,7 +85,16 @@ export type PodcastHost = {
   role: string;
   photo?: string;
   bio: string;
+  /** "More info" columns (Dec 2, Figma 1924:45251); empty = no column. */
+  focus: string;
+  background: string;
+  connect: PodcastHostLink[];
 };
+
+/** A host has something for "More info" to open. */
+export function hostHasMore(h: PodcastHost): boolean {
+  return Boolean(h.bio || h.focus || h.background || h.connect.length);
+}
 
 export type PodcastSponsor = { key: string; name: string; logo?: string; url?: string };
 
@@ -96,7 +107,8 @@ export type PodcastData = {
   episodes: PodcastEpisode[];
   articles: PodcastArticle[];
   articlesEmpty: { title: string; body: string; followLabel: string; followUrl?: string };
-  about: { title: string; image?: string; paragraphs: string[] };
+  /** `video`: the looping clip in the red card (Dec 2); `image` is its still. */
+  about: { title: string; image?: string; video?: string; paragraphs: string[] };
   patternImage?: string;
   hosts: PodcastHost[];
   showSponsors: boolean;
@@ -150,7 +162,7 @@ export function podcastFromSanity(
         guests: (e.guests ?? [])
           .map((g) => ({ name: t(g.name), role: t(g.role), photo: t(g.photo) || undefined }))
           .filter((g) => g.name || g.photo)
-          .slice(0, 4),
+          .slice(0, 5),
         about: t(e.about),
         videoUrl,
         videoFile,
@@ -179,6 +191,12 @@ export function podcastFromSanity(
       role: t(h.role),
       photo: t(h.photo) || undefined,
       bio: t(h.bio),
+      focus: t(h.focus),
+      background: t(h.background),
+      connect: (h.connect ?? [])
+        .map((l, j) => ({ key: l._key || `link-${j}`, label: t(l.label), url: t(l.url) || undefined }))
+        .filter((l) => l.label || l.url)
+        .map((l) => ({ ...l, label: l.label || (l.url ?? "").replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "") })),
     }))
     .filter((h) => h.name);
 
@@ -211,8 +229,9 @@ export function podcastFromSanity(
       followUrl,
     },
     about: {
-      title: t(doc?.about?.title) || "About the show",
+      title: t(doc?.about?.title) || "About",
       image: t(doc?.about?.image) || undefined,
+      video: t(doc?.about?.video) || undefined,
       paragraphs: paragraphs(doc?.about?.body),
     },
     patternImage: t(doc?.patternImage) || undefined,
@@ -221,10 +240,11 @@ export function podcastFromSanity(
     sponsorsHeading: t(doc?.sponsorsHeading) || "Sponsors",
     sponsors,
     closing: {
-      heading: t(doc?.closing?.heading) || "Have a story the show should hear?",
+      // Figma 1924:45122 "Become a sponsor" (Dec 2) when Studio is empty.
+      heading: t(doc?.closing?.heading) || "Become a sponsor",
       body:
         t(doc?.closing?.body) ||
-        "Pitch a guest, suggest a topic, or talk to us about sponsoring a season.",
+        "Design. Again? is looking for its first sponsors: partners who want to back honest conversations about how the world is designed. Guest pitches and topic ideas are welcome too.",
       contactLabel: t(doc?.closing?.contactLabel) || "Get in touch",
       playLabel: t(doc?.closing?.playLabel) || "Play latest episode",
     },
@@ -233,7 +253,9 @@ export function podcastFromSanity(
 
 /** About the show has something to show (text, image or hosts). */
 export function podcastHasAbout(data: PodcastData): boolean {
-  return Boolean(data.about.paragraphs.length || data.about.image || data.hosts.length);
+  return Boolean(
+    data.about.paragraphs.length || data.about.image || data.about.video || data.hosts.length,
+  );
 }
 
 /** An episode the card can play: a video link, an uploaded video, or audio. */

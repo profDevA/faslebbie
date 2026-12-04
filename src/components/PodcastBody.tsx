@@ -2,16 +2,28 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import EpisodeGrid from "@/components/PodcastEpisodes";
+import PodcastPlayerDialog from "@/components/PodcastPlayerDialog";
 import { openContactDrawer } from "@/lib/contactDrawer";
 import {
   PODCAST_TAB_PATHS,
   formatArticleDate,
-  latestPlayableEpisode,
+  hostHasMore,
   podcastHasAbout,
   podcastTabFromPath,
   type PodcastData,
+  type PodcastHost,
   type PodcastTab,
 } from "@/lib/podcast";
 import { useScrollTopOnMount } from "@/lib/useScrollTopOnMount";
@@ -53,7 +65,7 @@ function Breadcrumb({ title }: { title: string }) {
 }
 
 const TAGLINE =
-  "max-w-[340px] text-[14px] font-light leading-[1.3] tracking-[-0.3px] lg:max-w-[min(755px,90%)] lg:text-[18px] lg:tracking-[-0.54px]";
+  "max-w-[340px] text-[14px] font-light leading-[1.3] tracking-[-0.3px] md:max-w-[560px] md:text-[16px] lg:max-w-[min(755px,90%)] lg:text-[18px] lg:tracking-[-0.54px]";
 
 /**
  * Figma 1816:53028 (Dec 1): one image (texture + wordmark, Studio "Hero
@@ -79,7 +91,7 @@ function Hero({ data }: { data: PodcastData }) {
     );
   }
   return (
-    <section className="relative isolate aspect-[358/393] max-h-[581px] overflow-hidden bg-[#a8431a] lg:-mx-[10.5px] lg:aspect-[1355/581] lg:max-h-none">
+    <section className="relative isolate aspect-[358/393] max-h-[581px] overflow-hidden bg-[#a8431a] md:aspect-[770/440] lg:-mx-[10.5px] lg:aspect-[1355/581] lg:max-h-none">
       <Image
         src={data.heroImage}
         alt=""
@@ -92,7 +104,7 @@ function Hero({ data }: { data: PodcastData }) {
       <h1 className="sr-only">{data.title}</h1>
       {data.tagline ? (
         <p
-          className={`absolute inset-x-0 top-[calc(68.96%+16px)] mx-auto px-6 text-center text-white lg:top-[71.97%] lg:px-0 ${TAGLINE}`}
+          className={`absolute inset-x-0 top-[calc(68.96%+16px)] mx-auto px-6 text-center text-white md:top-[71.97%] lg:px-0 ${TAGLINE}`}
         >
           {data.tagline}
         </p>
@@ -121,7 +133,7 @@ function Tabs({
   return (
     <nav
       aria-label="Design Again Podcast"
-      className={`mt-6 flex border-b border-[#c9c8bf] lg:mt-5 lg:justify-start lg:gap-[30px] ${
+      className={`mt-6 flex border-b border-[#c9c8bf] md:justify-start md:gap-[30px] lg:mt-5 ${
         items.length === 3 ? "justify-between" : "gap-8"
       }`}
     >
@@ -136,7 +148,7 @@ function Tabs({
             data-cursor="hover"
             // no-contextual: Reckless's contextual alternates draw "(6)" as a
             // circled ⑥.
-            className={`-mb-px border-b-2 pb-3 text-[15px] font-light leading-none transition-colors [font-variant-ligatures:no-contextual] lg:pb-[13px] lg:text-[18px] ${
+            className={`-mb-px border-b-2 pb-3 text-[15px] font-light leading-none transition-colors [font-variant-ligatures:no-contextual] md:text-[18px] lg:pb-[13px] ${
               active
                 ? "border-[#41191b] text-[#1e1e1d]"
                 : "border-transparent text-[#635f5b] hover:text-[#1e1e1d]"
@@ -159,7 +171,7 @@ function SectionHead({
   search?: { value: string; onChange: (v: string) => void; placeholder: string };
 }) {
   return (
-    <div className="mt-6 flex flex-col gap-4 lg:mt-5 lg:flex-row lg:items-center lg:justify-between lg:gap-6 lg:pt-[8.6px]">
+    <div className="mt-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-6 lg:mt-5 lg:pt-[8.6px]">
       <h2 className="text-[30px] font-normal leading-tight text-[#1e1e1d] lg:text-[27.9px] lg:leading-normal">
         {title}
       </h2>
@@ -171,7 +183,7 @@ function SectionHead({
           placeholder={search.placeholder}
           aria-label={search.placeholder}
           // 16 px on phones: iOS zooms into smaller inputs on focus.
-          className="h-11 w-full rounded-[4.3px] border border-[#c5c2b9] bg-[#f6f5ef] px-[13px] text-[16px] font-light text-[#1e1e1d] outline-none placeholder:text-[#757575] focus:border-[#41191b] lg:h-[39px] lg:max-w-[268px] lg:text-[15px]"
+          className="h-11 w-full rounded-[4.3px] border border-[#c5c2b9] bg-[#f6f5ef] px-[13px] text-[16px] font-light text-[#1e1e1d] outline-none placeholder:text-[#757575] focus:border-[#41191b] md:max-w-[268px] lg:h-[39px] lg:text-[15px]"
         />
       ) : null}
     </div>
@@ -252,9 +264,9 @@ function ArticleList({ data, query }: { data: PodcastData; query: string }) {
         return (
           <li
             key={a.key}
-            className="flex flex-col gap-4 border-b border-[#c9c8bf] py-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:pb-[44px] lg:pl-[7px] lg:pr-5 lg:pt-[26px]"
+            className="flex flex-col gap-4 border-b border-[#c9c8bf] py-6 md:gap-3 md:pl-[7px] lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:pb-[44px] lg:pr-5 lg:pt-[26px]"
           >
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-5">
+            <div className="flex flex-col gap-4 md:flex-row md:items-center md:gap-5">
               <div className="flex items-center">
                 <span className="w-[29px] shrink-0 text-[13.3px] leading-none text-[#1e1e1d]">{n}</span>
                 <div className="relative aspect-[95/71] w-[95px] shrink-0 overflow-hidden bg-[#cfc9bc]">
@@ -289,7 +301,7 @@ function ArticleList({ data, query }: { data: PodcastData; query: string }) {
                 href={a.url}
                 {...linkProps}
                 data-cursor="hover"
-                className="self-start border-b border-[#41191b] text-[14px] leading-[1.3] text-[#4a4a48] transition-colors hover:text-black lg:self-center"
+                className="self-end border-b border-[#41191b] text-[14px] leading-[1.3] text-[#4a4a48] transition-colors hover:text-black lg:self-center"
               >
                 Read article
               </a>
@@ -301,7 +313,7 @@ function ArticleList({ data, query }: { data: PodcastData; query: string }) {
   );
 }
 
-/** Wallpaper behind the About + Sponsors bands (Studio image; else plain). */
+/** Wallpaper behind the sponsor logos band (Studio image; else plain). */
 function patternStyle(src: string | undefined): CSSProperties | undefined {
   return src ? { backgroundImage: `url("${src}")` } : undefined;
 }
@@ -309,89 +321,194 @@ const PATTERN_BG =
   "bg-[#f8f0ee] bg-no-repeat bg-[length:1300px_auto] bg-[position:-200px_-80px] lg:bg-[length:2617px_auto] lg:bg-[position:-389px_-141px]";
 
 const BAND_TEXT =
-  "text-[16px] font-light capitalize leading-[1.35] tracking-[1px] lg:text-[18px] lg:tracking-[1.65px]";
+  "text-[16px] font-light capitalize leading-[1.35] tracking-[1px] md:text-[18px] md:tracking-[1.65px]";
 
-/** Figma 1657:34420 — About band, hosts, sponsors (switch), closing band. */
-function AboutTab({
-  data,
-  onPlayLatest,
-}: {
-  data: PodcastData;
-  onPlayLatest: (() => void) | null;
-}) {
-  const { about, hosts, closing } = data;
-  const showSponsors = data.showSponsors && data.sponsors.length > 0;
-  const hasAboutBand = Boolean(about.paragraphs.length || about.image);
+/** "Hosted by" (Figma 27.9 px, like "All episodes"). */
+const SECTION_TITLE = "text-[30px] font-normal leading-tight text-[#1e1e1d] lg:text-[27.9px] lg:leading-normal";
+
+const OUTLINE_PILL =
+  "inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-[#bf613c] px-5 text-[13px] uppercase leading-none text-[#bf613c] transition-colors hover:bg-[#bf613c]/10 md:h-[49.4px] md:min-w-[147.7px] md:px-[26.8px] md:text-[17.2px]";
+
+/** "Fas Lebbie, Ph.D." → "Fas Lebbie" for "About Fas Lebbie" (Figma). */
+const plainName = (name: string) => name.split(",")[0]!.trim();
+
+/**
+ * One host (Figma 1924:45122 / 1924:45251): the cut-out portrait on the
+ * orange plate (409 × 316 at 1440), name + role right-aligned under it; with
+ * "More info" open, "About <name>", the bio and Focus / Background / Connect
+ * (each empty Studio field hides its column).
+ */
+function HostCard({ host, open, lower }: { host: PodcastHost; open: boolean; lower: boolean }) {
+  type Column = { label: string; value: ReactNode };
+  const columns = ([
+    host.focus ? { label: "Focus", value: <>{host.focus}</> } : null,
+    host.background ? { label: "Background", value: <>{host.background}</> } : null,
+    host.connect.length
+      ? {
+          label: "Connect",
+          value: (
+            <>
+              {host.connect.map((l, i) => (
+                <Fragment key={l.key}>
+                  {i ? " · " : ""}
+                  {l.url ? (
+                    <a
+                      href={l.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-cursor="hover"
+                      className="underline-offset-2 transition-colors hover:text-black hover:underline"
+                    >
+                      {l.label}
+                    </a>
+                  ) : (
+                    l.label
+                  )}
+                </Fragment>
+              ))}
+            </>
+          ),
+        }
+      : null,
+  ] as (Column | null)[]).filter((c): c is Column => c !== null);
 
   return (
-    <div className="mt-6 lg:mt-5">
+    <article className={`flex min-w-0 flex-col ${lower ? "lg:pt-[144.5px]" : ""}`}>
+      <div className="w-full lg:w-[66.1%]">
+        <div className="relative aspect-[409/316] w-full overflow-hidden bg-[#bf613c]">
+          {host.photo ? (
+            <Image
+              src={host.photo}
+              alt={host.name}
+              fill
+              sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 410px"
+              className="object-contain object-bottom"
+            />
+          ) : null}
+        </div>
+        <div className="mt-3 flex flex-col items-end text-right text-[#1f1c06] md:mt-[18px]">
+          <h3 className="text-[18px] font-normal leading-tight md:text-[20px] md:tracking-[0.2px]">{host.name}</h3>
+          {host.role ? (
+            <p className="mt-1 text-[13px] font-light leading-tight md:mt-[3px] md:text-[14px]">{host.role}</p>
+          ) : null}
+        </div>
+      </div>
+      {open && hostHasMore(host) ? (
+        <div className="mt-6 border-t border-[#cec5aa] pt-5 lg:mt-[60px] lg:max-w-[495px]">
+          <h4 className="text-[18px] font-light leading-[1.5] tracking-[0.2px] text-[#1b1b1b] md:text-[20px]">
+            About {plainName(host.name)}
+          </h4>
+          {host.bio ? (
+            <p className="mt-3 text-[15px] font-light leading-[1.5] tracking-[0.16px] text-[#625f59] md:mt-[18px] md:text-[16px]">
+              {host.bio}
+            </p>
+          ) : null}
+          {columns.length ? (
+            <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-4 md:mt-[18px] md:gap-x-[42px]">
+              {columns.map((c) => (
+                <div key={c.label} className="flex flex-col gap-1.5 md:gap-[13px]">
+                  <dt className="text-[15px] font-light leading-none tracking-[0.17px] text-[#1e1e1d] md:text-[16.7px]">
+                    {c.label}
+                  </dt>
+                  <dd className="text-[12.5px] font-light leading-[1.3] tracking-[0.13px] text-[#675f59]">{c.value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
+/**
+ * About tab — Israel's final design (Dec 2): desktop 1924:45122, More info
+ * open 1924:45251, tablet 1883:27596. The red card (Studio image, or the
+ * looping video over it) left of "About" + text; a rule; "Hosted by" = one
+ * cream panel with both hosts (the second lower) and one More info / Less
+ * info; a rule; "Become a sponsor" + Get in touch (opens Contact). Tablet and
+ * phones: the text first, the card under it (tablet frame).
+ * The sponsor logos band stays behind Studio "Show sponsors" (off).
+ */
+function AboutTab({ data }: { data: PodcastData }) {
+  const { about, hosts, closing } = data;
+  const showSponsors = data.showSponsors && data.sponsors.length > 0;
+  const hasMedia = Boolean(about.image || about.video);
+  const hasAboutBand = Boolean(about.paragraphs.length || hasMedia);
+  const [hostsOpen, setHostsOpen] = useState(false);
+  const canExpand = hosts.some(hostHasMore);
+
+  return (
+    <div className="mt-6 lg:mt-[29px]">
       {hasAboutBand ? (
-        <section className={`relative overflow-hidden ${PATTERN_BG}`} style={patternStyle(data.patternImage)}>
-          <div
-            className={`relative grid gap-8 px-4 py-10 lg:items-center lg:py-[151px] lg:pl-10 lg:pr-16 ${
-              about.image ? "lg:grid-cols-[569fr_580fr] lg:gap-x-[81px]" : "lg:max-w-[900px]"
-            }`}
-          >
-            {about.image ? (
-              <div className="relative aspect-[569/402] w-full overflow-hidden">
+        <section
+          className={`grid gap-8 border-b border-[#c9c8bf] pb-10 pt-4 md:gap-10 md:pb-12 md:pt-[60px] lg:items-center lg:gap-x-[81px] lg:px-[52px] lg:pb-[71px] lg:pt-[71px] ${
+            hasMedia ? "lg:grid-cols-[569fr_580fr]" : "lg:max-w-[900px]"
+          }`}
+        >
+          {hasMedia ? (
+            <div className="relative order-2 aspect-[569/402] w-full overflow-hidden bg-[#ad3a13] lg:order-1">
+              {about.video ? (
+                <video
+                  src={about.video}
+                  poster={about.image}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                  aria-hidden
+                  className="absolute inset-0 size-full object-cover"
+                />
+              ) : about.image ? (
                 <Image src={about.image} alt="" fill sizes="(max-width: 1024px) 100vw, 569px" className="object-cover" />
-              </div>
-            ) : null}
-            <div>
-              <h2 className="text-[30px] font-normal leading-tight text-[#1e1e1d] lg:text-[42px] lg:leading-normal">
-                {about.title}
-              </h2>
-              <div className={`mt-4 flex flex-col gap-[1.35em] text-black ${BAND_TEXT}`}>
-                {about.paragraphs.map((p, i) => (
-                  <p key={i}>{p}</p>
-                ))}
-              </div>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="order-1 lg:order-2">
+            <h2 className="text-[34px] font-normal leading-tight text-[#1e1e1d] md:text-[42px] md:leading-normal">
+              {about.title}
+            </h2>
+            <div className={`mt-3 flex flex-col gap-[1.35em] text-black md:mt-4 ${BAND_TEXT}`}>
+              {about.paragraphs.map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
             </div>
           </div>
         </section>
       ) : null}
 
       {hosts.length ? (
-        <section className="bg-[#ba4d16] px-4 py-12 lg:px-[55px] lg:py-[72px]">
-          <h2 className="text-[30px] font-normal leading-tight text-[#fae5d6] lg:pl-[22px] lg:text-[42px] lg:tracking-[-0.3px]">
-            Meet the hosts
-          </h2>
-          <div className="mt-8 grid gap-12 lg:mt-16 lg:grid-cols-2 lg:gap-x-16 lg:gap-y-16">
-            {hosts.map((h) => (
-              <article key={h.key} className="flex flex-col gap-6 lg:gap-[38px]">
-                <div className="relative aspect-[580/388] w-full overflow-hidden bg-[#fae5d6]">
-                  {h.photo ? (
-                    // Figma: the cut-out portrait at 129 % of the box height,
-                    // centred, top 7 % above the box (1657:34466).
-                    // eslint-disable-next-line @next/next/no-img-element -- positioned portrait
-                    <img
-                      src={h.photo}
-                      alt={h.name}
-                      className="absolute left-1/2 top-[-7.4%] h-[129.1%] w-auto max-w-none -translate-x-1/2"
-                    />
-                  ) : null}
-                </div>
-                <div className="flex flex-col gap-3 text-white lg:gap-4">
-                  {h.label ? (
-                    <p className="text-[13px] font-light capitalize leading-[1.35] tracking-[1.2px] lg:text-[14px] lg:tracking-[1.65px]">
-                      {h.label}
-                    </p>
-                  ) : null}
-                  <div className="flex flex-col gap-1.5">
-                    <h3 className="text-[26px] font-light leading-tight lg:text-[32px] lg:leading-normal">{h.name}</h3>
-                    {h.role ? <p className={BAND_TEXT}>{h.role}</p> : null}
-                  </div>
-                  {h.bio ? <p className={`lg:max-w-[524px] ${BAND_TEXT}`}>{h.bio}</p> : null}
-                </div>
-              </article>
-            ))}
+        <section className="pt-10 lg:pt-[53px]">
+          <h2 className={SECTION_TITLE}>Hosted by</h2>
+          <div className="relative mt-6 flex flex-col rounded-[10px] bg-[#f8f3db] px-[17px] pb-6 pt-5 md:px-6 md:pb-8 lg:mt-[23.6px] lg:px-[23px] lg:pb-[60px] lg:pt-[30px]">
+            <p className="flex items-center gap-[5.5px] text-[16px] font-light leading-none tracking-[-0.4px] text-[#1f1c06] md:text-[19.1px]">
+              <span aria-hidden className="size-3 shrink-0 rounded-full bg-[#b05f3f] md:size-4" />
+              Hosts
+            </p>
+            <div className="mt-5 grid gap-10 sm:grid-cols-2 sm:gap-x-6 lg:gap-x-[48px]">
+              {hosts.map((h, i) => (
+                <HostCard key={h.key} host={h} open={hostsOpen} lower={i % 2 === 1} />
+              ))}
+            </div>
+            {canExpand ? (
+              <button
+                type="button"
+                onClick={() => setHostsOpen((o) => !o)}
+                aria-expanded={hostsOpen}
+                data-cursor="hover"
+                className={`${OUTLINE_PILL} max-lg:mt-8 max-lg:self-start lg:absolute lg:right-10 lg:top-[77px]`}
+              >
+                {hostsOpen ? "Less info" : "More info"}
+              </button>
+            ) : null}
           </div>
         </section>
       ) : null}
 
       {showSponsors ? (
         <section
-          className={`relative overflow-hidden px-4 py-12 text-center lg:px-10 lg:pb-[154px] lg:pt-[152px] ${PATTERN_BG}`}
+          className={`relative mt-10 overflow-hidden px-4 py-12 text-center lg:mt-[45px] lg:px-10 lg:pb-[154px] lg:pt-[152px] ${PATTERN_BG}`}
           style={patternStyle(data.patternImage)}
         >
           <h2 className="text-[30px] font-normal leading-tight text-[#1c1c1c] lg:text-[42px] lg:leading-normal">
@@ -421,30 +538,22 @@ function AboutTab({
         </section>
       ) : null}
 
-      <section className="flex flex-col gap-6 bg-[#2e1104] px-4 py-10 text-white lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-[94px] lg:py-[60px]">
-        <div className="flex flex-col gap-3 lg:max-w-[831px] lg:gap-4">
-          <h2 className="text-[26px] font-normal leading-tight lg:text-[42px] lg:leading-normal">{closing.heading}</h2>
-          {closing.body ? <p className={BAND_TEXT}>{closing.body}</p> : null}
-        </div>
-        <div className="flex flex-wrap gap-[7px] lg:shrink-0">
+      <section className="mt-10 border-t border-[#c9c8bf] lg:mt-[45px]">
+        <div className="flex flex-col gap-6 pb-4 pt-10 sm:flex-row sm:items-center sm:justify-between sm:gap-8 md:pt-12 lg:px-[22px] lg:pb-[78px] lg:pt-[78px]">
+          <div className="flex flex-col gap-3 sm:max-w-[580px] md:gap-4">
+            <h2 className="text-[34px] font-normal leading-tight text-[#1e1e1d] md:text-[42px] md:leading-normal">
+              {closing.heading}
+            </h2>
+            {closing.body ? <p className={`text-black ${BAND_TEXT}`}>{closing.body}</p> : null}
+          </div>
           <button
             type="button"
             onClick={openContactDrawer}
             data-cursor="hover"
-            className="inline-flex h-11 min-w-[139px] items-center justify-center rounded-full bg-[#aa3b0f] px-4 text-[13px] uppercase leading-none transition-opacity hover:opacity-90 lg:h-[36.5px] lg:text-[12.7px]"
+            className="inline-flex h-11 shrink-0 items-center justify-center self-start rounded-full bg-[#bf613c] px-5 text-[13px] uppercase leading-none text-white transition-opacity hover:opacity-90 sm:self-auto md:h-[49.4px] md:px-[13px] md:text-[17.2px]"
           >
             {closing.contactLabel}
           </button>
-          {onPlayLatest ? (
-            <button
-              type="button"
-              onClick={onPlayLatest}
-              data-cursor="hover"
-              className="inline-flex h-11 items-center justify-center rounded-full border border-white px-5 text-[13px] uppercase leading-none transition-colors hover:bg-white/10 lg:h-[36.5px] lg:min-w-[167.6px] lg:text-[12.7px]"
-            >
-              {closing.playLabel}
-            </button>
-          ) : null}
         </div>
       </section>
     </div>
@@ -467,7 +576,6 @@ export default function PodcastBody({
   const [infoOpen, setInfoOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [episodeQuery, setEpisodeQuery] = useState("");
   const [articleQuery, setArticleQuery] = useState("");
-  const scrollToKey = useRef<string | null>(null);
 
   // Browser Back / Forward between the tab addresses.
   useEffect(() => {
@@ -492,28 +600,6 @@ export default function PodcastBody({
     goTab(t);
   };
 
-  const latest = useMemo(() => latestPlayableEpisode(data.episodes), [data.episodes]);
-
-  // "Play latest episode" (About): Episodes tab, its player open, scrolled to.
-  const playLatest = latest
-    ? () => {
-        setEpisodeQuery("");
-        setPlayingKey(latest.key);
-        scrollToKey.current = latest.key;
-        goTab("episodes");
-      }
-    : null;
-
-  useEffect(() => {
-    const key = scrollToKey.current;
-    if (!key || tab !== "episodes") return;
-    scrollToKey.current = null;
-    // The player (under the card's buttons) in the middle of the window.
-    const target =
-      document.getElementById(`episode-${key}-details`) ?? document.getElementById(`episode-${key}`);
-    target?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [tab, playingKey]);
-
   const filteredEpisodes = useMemo(() => {
     const q = normalize(episodeQuery.trim());
     if (!q) return data.episodes;
@@ -521,6 +607,21 @@ export default function PodcastBody({
       normalize(`${e.title} ${e.guests.map((g) => g.name).join(" ")}`).includes(q),
     );
   }, [data.episodes, episodeQuery]);
+
+  // The player dialog (Dec 4, Ade's 2039:67503). Closing it stops playback
+  // and puts focus back on the button that opened it.
+  const openerRef = useRef<HTMLElement | null>(null);
+  const openPlayer = (key: string) => {
+    if (!playingKey) openerRef.current = document.activeElement as HTMLElement | null;
+    setPlayingKey(key);
+  };
+  const closePlayer = useCallback(() => {
+    setPlayingKey(null);
+    const opener = openerRef.current;
+    openerRef.current = null;
+    requestAnimationFrame(() => opener?.focus({ preventScroll: true }));
+  }, []);
+  const playingEpisode = playingKey ? data.episodes.find((e) => e.key === playingKey) : undefined;
 
   const toggleInfo = (key: string) =>
     setInfoOpen((prev) => {
@@ -531,7 +632,7 @@ export default function PodcastBody({
     });
 
   return (
-    <main className="reckless-prose mx-auto w-full max-w-[1440px] px-4 pb-16 pt-[30px] text-[#1e1e1d] lg:px-[53px] lg:pb-[99px] lg:pt-[56px]">
+    <main className="reckless-prose mx-auto w-full max-w-[1440px] px-4 pb-16 pt-[30px] text-[#1e1e1d] md:px-8 lg:px-[53px] lg:pb-[99px] lg:pt-[56px]">
       <Breadcrumb title={data.title} />
       <div className="mt-[19px] lg:mt-[46px]">
         <Hero data={data} />
@@ -552,8 +653,7 @@ export default function PodcastBody({
                 episodes={filteredEpisodes}
                 playingKey={playingKey}
                 infoOpen={infoOpen}
-                onPlay={setPlayingKey}
-                onClosePlayer={() => setPlayingKey(null)}
+                onPlay={openPlayer}
                 onToggleInfo={toggleInfo}
               />
             ) : (
@@ -592,7 +692,19 @@ export default function PodcastBody({
           )}
         </section>
       ) : tab === "about" ? (
-        <AboutTab data={data} onPlayLatest={playLatest} />
+        <AboutTab data={data} />
+      ) : null}
+
+      {playingEpisode ? (
+        <PodcastPlayerDialog
+          episode={playingEpisode}
+          episodes={data.episodes}
+          showTitle={data.title}
+          heroImage={data.heroImage}
+          tagline={data.tagline}
+          onSelect={setPlayingKey}
+          onClose={closePlayer}
+        />
       ) : null}
     </main>
   );

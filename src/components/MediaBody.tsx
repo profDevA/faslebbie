@@ -54,7 +54,7 @@ function MediaPlayOverlay({ className = "size-[52px]" }: { className?: string })
 // the podcast art (Figma 1392:16974; not bold — Fas, Nov 24 evening).
 function FeaturedBlurb({ text }: { text: string }) {
   return (
-    <p className="text-[14px] font-normal capitalize leading-[1.35] text-black lg:text-[18px] lg:italic lg:text-white">
+    <p className="text-[14px] font-normal capitalize leading-[1.35] text-black max-sm:text-[16px] max-sm:font-light max-sm:normal-case max-sm:leading-[1.3] max-lg:text-white sm:max-lg:text-[18px] sm:max-lg:italic lg:text-[18px] lg:italic lg:text-white">
       {text}
     </p>
   );
@@ -277,12 +277,16 @@ type FeaturedPanel = {
 };
 
 function FeaturedCard({ panel }: { panel: FeaturedPanel }) {
-  // Phones / tablets: art, then the text under it — unchanged.
+  // Phones / tablets (Dec 2, Israel's final Media frames): the art runs edge
+  // to edge with the title + blurb in white on it — phones 1723:16859 (390 ×
+  // 550, centred under the wordmark: the art covers the box by height, the
+  // wordmark's bottom sits at 65 % of it), tablets 1882:25863 (834 × 815,
+  // bottom-left, 45 in, 52 up).
   // Desktop (Figma Final Cleanup 1392:16974, Fas, Nov 24 evening): the left
   // half of the window, flush with its left edge, fixed while the talks
   // scroll ("like Build, where the left is fixed"); the art covers the panel,
-  // a white "Featured" chip top-left (Figma 1392:17072: 101 × 30 at 17 / 35),
-  // title + blurb in white on the art, bottom-left (27 in, 54 up).
+  // title + blurb in white on the art, bottom-left (37 in, 54 up; Dec 2,
+  // Figma 1723:16083 — no "Featured" chip any more).
   // Text pinned (Xian, Nov 25 — "go with pinning the text"): at the top of
   // the page the panel runs below the window, so the art is a layer behind
   // and the text block is the panel's last row, sticky 54 px above the window
@@ -290,13 +294,13 @@ function FeaturedCard({ panel }: { panel: FeaturedPanel }) {
   // panel's own bottom, as before. CSS only.
   // Studio "Show podcast page" (Nov 30): on = a link to the podcast page;
   // off = the button that opens the "Coming Soon" popup (onClick), as before.
-  const className = `group flex w-full flex-col gap-2.5 text-left lg:justify-end lg:gap-0 ${FEATURED_PANEL_DESKTOP}${
+  const className = `group relative flex w-full flex-col gap-2.5 text-left max-lg:-mx-6 max-lg:mb-4 max-lg:w-[calc(100%+48px)] lg:justify-end lg:gap-0 ${FEATURED_PANEL_DESKTOP}${
     panel.contain ? " lg:bg-[#1e1e1e]" : ""
   }`;
   const content = (
     <>
       <div
-        className={`relative aspect-[390/374] w-full overflow-hidden lg:absolute lg:aspect-auto ${
+        className={`relative aspect-[390/550] w-full overflow-hidden sm:aspect-[834/815] lg:absolute lg:aspect-auto ${
           panel.contain
             ? "bg-[#1e1e1e] lg:inset-x-0 lg:top-0 lg:h-[calc(100svh-460px)]"
             : "bg-[#d9d9d9] lg:inset-0"
@@ -313,22 +317,19 @@ function FeaturedCard({ panel }: { panel: FeaturedPanel }) {
             className={`${panel.contain ? "object-contain" : "object-cover"} transition-opacity group-hover:opacity-95`}
           />
         ) : null}
-        <span className="absolute left-[17px] top-[35px] hidden bg-white px-5 py-1.5 text-[15px] leading-[18px] text-black lg:block">
-          Featured
-        </span>
       </div>
-      <div className="flex w-full flex-col gap-2 capitalize not-italic lg:sticky lg:bottom-[54px] lg:mx-[27px] lg:mb-[54px] lg:w-auto lg:max-w-[min(32vw,460px)] lg:gap-[15px]">
+      <div className="flex w-full flex-col gap-2 capitalize not-italic max-sm:absolute max-sm:inset-x-0 max-sm:top-[calc(65%+24px)] max-sm:mx-auto max-sm:w-[300px] max-sm:max-w-[calc(100%-48px)] max-sm:gap-4 max-sm:text-center sm:max-lg:absolute sm:max-lg:bottom-[52px] sm:max-lg:left-[45px] sm:max-lg:w-auto sm:max-lg:max-w-[min(560px,calc(100%-90px))] sm:max-lg:gap-[15px] lg:sticky lg:bottom-[54px] lg:mb-[54px] lg:ml-[37px] lg:mr-[27px] lg:w-auto lg:max-w-[min(32vw,460px)] lg:gap-[15px]">
         {/* Desktop: the title sits on the art, so it stays white on hover (the
             red hover made it unreadable on the red podcast art — Fas, Nov 30
             team call; Israel's Nov 30 Media frames keep it white). Phones keep
             the red hover under the art. */}
-        <p className={`text-[14px] font-normal leading-[0.91] text-black ${MEDIA_TITLE} lg:text-[18px] lg:leading-[1.35] lg:text-white lg:group-hover:text-white`}>
+        <p className={`text-[14px] font-normal leading-[0.91] text-black ${MEDIA_TITLE} max-sm:text-[16px] max-sm:font-medium max-sm:leading-[1.3] max-lg:text-white max-lg:group-hover:text-white sm:max-lg:text-[18px] sm:max-lg:leading-[1.35] lg:text-[18px] lg:leading-[1.35] lg:text-white lg:group-hover:text-white`}>
           {panel.title}
         </p>
         {panel.blurb ? <FeaturedBlurb text={panel.blurb} /> : null}
         {/* Studio "Tag line" — empty = no line (Fas, Nov 23: drop "Podcast · Ongoing"). */}
         {panel.tag ? (
-          <p className="text-[13px] font-normal leading-[1.35] text-black lg:text-[18px] lg:text-white">
+          <p className="text-[13px] font-normal leading-[1.35] text-black max-lg:text-white lg:text-[18px] lg:text-white">
             {panel.tag}
           </p>
         ) : null}

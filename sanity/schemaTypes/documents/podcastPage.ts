@@ -58,7 +58,7 @@ export const podcastPage = defineType({
       type: "array",
       group: "episodes",
       description:
-        "Shown in this order (drag to reorder; Figma lists the newest first). \"Play latest episode\" opens the one with the highest number.",
+        "Shown in this order (drag to reorder; Figma lists the newest first).",
       of: [
         defineArrayMember({
           type: "object",
@@ -86,8 +86,9 @@ export const podcastPage = defineType({
               name: "guests",
               title: "Guests",
               type: "array",
-              description: "1 to 4. The card lays them out by count (Figma).",
-              validation: (r) => r.max(4),
+              description:
+                "1 to 5. The card lays them out by count (Figma). The player shows \"With <names>\" and small photos.",
+              validation: (r) => r.max(5),
               of: [
                 defineArrayMember({
                   type: "object",
@@ -107,14 +108,14 @@ export const podcastPage = defineType({
               title: "About this episode",
               type: "text",
               rows: 4,
-              description: "Shown under \"More info\".",
+              description: "Shown under \"More info\" and in the player (\"About this episode\").",
             }),
             defineField({
               name: "videoUrl",
               title: "Video link (YouTube / Vimeo)",
               type: "url",
               description:
-                "Video episodes: \"Play right now\" opens this in the card. No link? Upload the video file below.",
+                "Video episodes: \"Play right now\" opens the player with this video in the artwork area (YouTube / Vimeo controls). No link? Upload the video file below.",
             }),
             defineField({
               name: "audioUrl",
@@ -131,7 +132,7 @@ export const podcastPage = defineType({
               type: "file",
               options: { accept: "audio/*,video/*" },
               description:
-                "An audio file plays in the audio player; a video file plays in the card, like a YouTube / Vimeo link (the link wins when both are set). Prefer a YouTube / Vimeo link for video; uploads are served from Sanity and count toward bandwidth.",
+                "Plays in the player that \"Play right now\" opens: audio behind the cover art, video in the artwork area (a YouTube / Vimeo link wins when both are set). No link and no file = no \"Play right now\" button. Prefer a YouTube / Vimeo link for video; uploads are served from Sanity and count toward bandwidth.",
             }),
           ],
           preview: {
@@ -192,17 +193,35 @@ export const podcastPage = defineType({
       group: "about",
       description: "The About tab shows once this, or a host, has content.",
       fields: [
-        defineField({ name: "title", title: "Heading", type: "string", initialValue: "About the show" }),
-        defineField({ name: "image", title: "Image", type: "image", options: { hotspot: true } }),
+        defineField({ name: "title", title: "Heading", type: "string", initialValue: "About" }),
+        defineField({
+          name: "image",
+          title: "Image",
+          type: "image",
+          options: { hotspot: true },
+          description:
+            "The red card left of the text (Figma 569 × 402). With a video below, this is the still shown while the video loads.",
+        }),
+        // Dec 2 (Israel's final About, Figma 1924:45122): the red card holds
+        // Fas's Nov 19 "design again podcast motion".
+        defineField({
+          name: "video",
+          title: "Video (looping)",
+          type: "file",
+          options: { accept: "video/*" },
+          description:
+            "Optional. Plays silently on a loop in the red card, in place of the image (e.g. the \"design again podcast motion\", MP4 or WebM). Empty = the image.",
+        }),
         defineField({ name: "body", title: "Text", type: "text", rows: 10, description: "Leave a blank line between paragraphs." }),
       ],
     }),
     defineField({
       name: "patternImage",
-      title: "Background pattern (About + Sponsors bands)",
+      title: "Background pattern (Sponsors logos band)",
       type: "image",
       group: "about",
-      description: "The light \"design. again?\" wallpaper (Figma). Empty = plain light background.",
+      description:
+        "The light \"design. again?\" wallpaper behind the sponsor logos (only while \"Show sponsors\" is on). The About block has a plain background since Dec 2.",
     }),
     defineField({
       name: "hosts",
@@ -215,11 +234,62 @@ export const podcastPage = defineType({
           name: "podcastHost",
           title: "Host",
           fields: [
-            defineField({ name: "label", title: "Label", type: "string", initialValue: "Co-host" }),
+            defineField({
+              name: "label",
+              title: "Label",
+              type: "string",
+              initialValue: "Co-host",
+              description: "Not shown since Dec 2: the hosts panel has one \"Hosts\" label.",
+            }),
             defineField({ name: "name", title: "Name", type: "string", validation: (r) => r.required() }),
             defineField({ name: "role", title: "Role", type: "string" }),
-            defineField({ name: "photo", title: "Photo", type: "image", options: { hotspot: true } }),
-            defineField({ name: "bio", title: "Bio", type: "text", rows: 5 }),
+            defineField({
+              name: "photo",
+              title: "Photo",
+              type: "image",
+              options: { hotspot: true },
+              description: "A cut-out portrait (transparent background): the page puts it on the orange plate.",
+            }),
+            // Dec 2 (Figma 1924:45251): "More info" opens "About <name>" + the
+            // bio + Focus / Background / Connect. Each empty field hides its
+            // column; with none of them filled the button is hidden.
+            defineField({
+              name: "bio",
+              title: "Bio",
+              type: "text",
+              rows: 5,
+              description: "Shown under \"About <name>\" when a visitor clicks More info.",
+            }),
+            defineField({
+              name: "focus",
+              title: "Focus",
+              type: "string",
+              description: 'More info column, e.g. "Transition design · Design". Empty = no column.',
+            }),
+            defineField({
+              name: "background",
+              title: "Background",
+              type: "string",
+              description: 'More info column, e.g. "Ph.D., Carnegie Mellon University". Empty = no column.',
+            }),
+            defineField({
+              name: "connect",
+              title: "Connect (links)",
+              type: "array",
+              description: 'More info column, e.g. "faslebbie.com" and "LinkedIn". Empty = no column.',
+              of: [
+                defineArrayMember({
+                  type: "object",
+                  name: "podcastHostLink",
+                  title: "Link",
+                  fields: [
+                    defineField({ name: "label", title: "Label", type: "string" }),
+                    defineField({ name: "url", title: "Link", type: "url" }),
+                  ],
+                  preview: { select: { title: "label", subtitle: "url" } },
+                }),
+              ],
+            }),
           ],
           preview: { select: { title: "name", subtitle: "role", media: "photo" } },
         }),
@@ -261,21 +331,23 @@ export const podcastPage = defineType({
     }),
     defineField({
       name: "closing",
-      title: "Closing band",
+      title: "Become a sponsor band",
       type: "object",
       group: "about",
       description:
-        "The dark band at the end of the About tab. \"Get in touch\" opens Contact; \"Play latest episode\" opens the newest episode's player.",
+        "The band at the end of the About tab (Figma 1924:45122, Dec 2): heading, text and the orange button, which opens Contact.",
       fields: [
-        defineField({ name: "heading", title: "Heading", type: "string", initialValue: "Have a story the show should hear?" }),
+        defineField({ name: "heading", title: "Heading", type: "string", initialValue: "Become a sponsor" }),
         defineField({
           name: "body",
           title: "Text",
           type: "string",
-          initialValue: "Pitch a guest, suggest a topic, or talk to us about sponsoring a season.",
+          initialValue:
+            "Design. Again? is looking for its first sponsors: partners who want to back honest conversations about how the world is designed. Guest pitches and topic ideas are welcome too.",
         }),
         defineField({ name: "contactLabel", title: "Contact button", type: "string", initialValue: "Get in touch" }),
-        defineField({ name: "playLabel", title: "Play button", type: "string", initialValue: "Play latest episode" }),
+        // The final design has no "Play latest episode" button (Dec 2).
+        defineField({ name: "playLabel", title: "Play button", type: "string", hidden: true }),
       ],
     }),
   ],

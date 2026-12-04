@@ -765,7 +765,8 @@ export interface SanityPodcastPage {
     url?: string;
   }[];
   articlesEmpty?: { title?: string; body?: string; followLabel?: string; followUrl?: string } | null;
-  about?: { title?: string; image?: string | null; body?: string } | null;
+  /** `video`: the looping clip in the red card (Dec 2). */
+  about?: { title?: string; image?: string | null; video?: string | null; body?: string } | null;
   patternImage?: string | null;
   hosts?: {
     _key?: string;
@@ -774,6 +775,10 @@ export interface SanityPodcastPage {
     role?: string;
     photo?: string | null;
     bio?: string;
+    /** "More info" columns (Dec 2). */
+    focus?: string | null;
+    background?: string | null;
+    connect?: { _key?: string; label?: string | null; url?: string | null }[] | null;
   }[];
   showSponsors?: boolean;
   sponsorsHeading?: string;
