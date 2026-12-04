@@ -5928,6 +5928,16 @@ function CenterSlider({
   }, [n])
 
   const loop = n > 0 ? [...images, ...images, ...images] : []
+  // h / w per slide from the `-{w}x{h}.` in its Sanity URL (no wait for onLoad);
+  // unknown → 0 = the full box, as before.
+  const slideRatios = useMemo(
+    () =>
+      images.map(src => {
+        const { width, height } = sanityUrlImageSize(src)
+        return width && height ? height / width : 0
+      }),
+    [images],
+  )
   // Desktop (QA G2, Nov 25 — Figma 1015:22317 @1440): slides 315 × 561, one
   // every 398.5 (51 apart), the centre one 380 × 677 (×1.2068), the outer ring
   // 280 × 498 (×0.8877) pulled 50 in so it also sits 51 from its neighbour.
@@ -6015,18 +6025,33 @@ function CenterSlider({
                   className={`relative w-full overflow-hidden transition-transform duration-800 ease-in-out lg:pt-[178.16%] ${phone ? 'pt-[178.16%]' : 'pt-[150%]'}`}
                   style={{ transform: slideTransform(i - index) }}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- case-study art */}
-                  <img
-                    key={isCtr ? `c-${realIdx}` : `s-${i}`}
-                    src={src}
-                    alt=""
-                    className={`absolute inset-0 h-full w-full object-cover object-top ${isCtr ? 'cs-center-pan' : ''}`}
-                  />
+                  {/* Dec 4 (Fas / Ade / Israel call): the card takes the image's
+                      own height (width × h / w from the size in its Sanity URL),
+                      capped at the old box (561 @1440 = 178.16 % of the width,
+                      tablets 150 %), hanging from the box top; taller art is cut
+                      at the cap and keeps the centre pan. The outer box keeps
+                      the band height, so a short card just ends higher. */}
                   <div
-                    className="pointer-events-none absolute inset-0 bg-black transition-opacity duration-500"
-                    style={{ opacity: isCtr ? 0 : 0.85 }}
-                    aria-hidden
-                  />
+                    className={`absolute inset-x-0 top-0 overflow-hidden ${
+                      phone
+                        ? 'h-[min(100%,calc(var(--cf-r,9)*56.129%))]'
+                        : 'h-[min(100%,calc(var(--cf-r,9)*66.667%))] lg:h-[min(100%,calc(var(--cf-r,9)*56.129%))]'
+                    }`}
+                    style={slideRatios[i % n] ? ({ '--cf-r': slideRatios[i % n] } as CSSProperties) : undefined}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- case-study art */}
+                    <img
+                      key={isCtr ? `c-${realIdx}` : `s-${i}`}
+                      src={src}
+                      alt=""
+                      className={`absolute inset-0 h-full w-full object-cover object-top ${isCtr ? 'cs-center-pan' : ''}`}
+                    />
+                    <div
+                      className="pointer-events-none absolute inset-0 bg-black transition-opacity duration-500"
+                      style={{ opacity: isCtr ? 0 : 0.85 }}
+                      aria-hidden
+                    />
+                  </div>
                 </div>
               </button>
             )
