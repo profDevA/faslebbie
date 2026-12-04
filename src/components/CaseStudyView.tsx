@@ -6028,11 +6028,11 @@ function CenterSlider({
                   {/* Dec 4 (Fas / Ade / Israel call): the card takes the image's
                       own height (width × h / w from the size in its Sanity URL),
                       capped at the old box (561 @1440 = 178.16 % of the width,
-                      tablets 150 %), hanging from the box top; taller art is cut
-                      at the cap and keeps the centre pan. The outer box keeps
-                      the band height, so a short card just ends higher. */}
+                      tablets 150 %), centred in the box (Xian, Dec 4: top-hung
+                      looked lopsided); taller art is cut at the cap and keeps
+                      the centre pan. The outer box keeps the band height. */}
                   <div
-                    className={`absolute inset-x-0 top-0 overflow-hidden ${
+                    className={`absolute inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden ${
                       phone
                         ? 'h-[min(100%,calc(var(--cf-r,9)*56.129%))]'
                         : 'h-[min(100%,calc(var(--cf-r,9)*66.667%))] lg:h-[min(100%,calc(var(--cf-r,9)*56.129%))]'
