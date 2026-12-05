@@ -101,6 +101,7 @@ const sectionsProj = `sections[]{
   },
   _type == "interventionGrid" => {
     sectionTitle, introBody, initialVisibleCount, readMoreLabel,
+    popupAppearance{ ${appearanceFields} },
     items[]{ _key, "image": image${img}, caption, "expandImage": expandImage${img} }
   },
   _type == "motionShowcase" => {

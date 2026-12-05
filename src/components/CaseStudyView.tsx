@@ -1256,7 +1256,11 @@ function ReflectionBlock({
   const align = (s.appearance?.contentAlignment ?? 'center') as CsTextAlign
   const width = s.appearance?.maxWidth ?? 'default'
   const body = csReflectionBody()
-  const titleClass = `font-bold ${csReflectionTitle()} text-white ${csTitleTextAlign(align)}`
+  // FAS CLOSING row 6 (Dec 4): titles + body follow the band's Studio text
+  // colour (all 18 store #ffffff on #171717 = unchanged). Empty text colour:
+  // light text on a dark band, black on a light one (was: titles always white).
+  const light = isLight(s.appearance, true)
+  const titleClass = `font-bold ${csReflectionTitle()} ${csTitleTextAlign(align)}`
   const steps = s.nextStepsItems ?? []
   const hasReflection = !!s.reflectionBody?.length
   if (!hasReflection && !steps.length) return null
@@ -1272,10 +1276,10 @@ function ReflectionBlock({
   return (
     <section
       data-cs-m="reflection"
-      className={`${csBandTextAlign(align)} text-white`}
-      data-cursor-invert
+      className={`${csBandTextAlign(align)} ${light ? 'text-white' : 'text-black'}`}
+      {...cursorInvertAttrs(light)}
       style={{
-        ...bandStyle(s.appearance, REFLECTION_DEFAULTS.backgroundColor, true),
+        ...bandStyle(s.appearance, REFLECTION_DEFAULTS.backgroundColor, light),
         ...padStyle,
       }}
     >
@@ -3258,8 +3262,19 @@ function InterventionGridBlock({
   ]
   // Same size as the Coral band CTAs (CE View All, popup Load More): 21 @1440
   // (Figma Final Cleanup, Coral / Acme / Census View All; was 1.1vw = 15.8).
+  // FAS CLOSING row 6 (Dec 4): on a dark band the button takes the band's
+  // Studio text colour (white if none is set); on a light band it stays
+  // #171717 (all 8 live bands are light).
+  const lightText = bandUsesLightText(s.appearance)
+  const viewAllColor = lightText
+    ? colorToCss(s.appearance?.textColor)
+      ? ''
+      : 'text-white'
+    : 'text-[#171717]'
   const loadMoreBtnClass =
-    `relative pb-1 normal-case leading-none after:absolute after:bottom-0 after:left-0 after:h-px after:w-full after:bg-current ${csUiText()} xl:text-[1.46vw] font-normal text-[#171717] transition-opacity hover:opacity-70 ${CS_M_EXPAND_BTN}`
+    `relative pb-1 normal-case leading-none after:absolute after:bottom-0 after:left-0 after:h-px after:w-full after:bg-current ${csUiText()} xl:text-[1.46vw] font-normal ${viewAllColor} transition-opacity hover:opacity-70 ${CS_M_EXPAND_BTN}`
+  // Studio "Layout & colors" → "Tile / card background"; empty = white plate.
+  const cardPlateBg = colorToCss(s.appearance?.tileBackgroundColor) ?? '#ffffff'
 
   return (
     <section
@@ -3301,7 +3316,8 @@ function InterventionGridBlock({
               item.image ? (
                 <div
                   key={item._key}
-                  className={`overflow-hidden bg-white lg:aspect-573/373 ${INTERVENTION_GRID_CARD_SHADOW_CLASS}`}
+                  className={`overflow-hidden lg:aspect-573/373 ${INTERVENTION_GRID_CARD_SHADOW_CLASS}`}
+                  style={{ backgroundColor: cardPlateBg }}
                 >
                   {/* Desktop: Figma's 573 × 373 white plate, the 1.6 image
                       whole inside it (≈ 7px white above / below @1440). */}
@@ -3341,7 +3357,11 @@ function InterventionGridBlock({
           cardClassName="bg-white"
           bodyClassName="min-h-0 flex-1 overflow-y-auto overscroll-contain reckless-prose"
         >
-          <DeviceTabsViewMorePopupBody popupTabs={popupTabs} popupInitial={initial} />
+          <DeviceTabsViewMorePopupBody
+            popupApp={s.popupAppearance}
+            popupTabs={popupTabs}
+            popupInitial={initial}
+          />
         </PopupShell>
       )}
     </section>
@@ -4234,6 +4254,14 @@ function MotionShowcaseFeaturedBand({
   const captionInset = featuredCaptionInset(
     captionAlign === 'right' ? 'right' : captionBelow ? 'below' : 'left',
   )
+  // FAS CLOSING row 6 (Dec 4): Studio text colour reaches the text (inherited
+  // from the band; FDE stores #000000 = unchanged). Empty: black on a light
+  // band (today), white on a dark one.
+  const textClass = colorToCss(s.appearance?.textColor)
+    ? ''
+    : bandUsesLightText(s.appearance)
+      ? 'text-white'
+      : 'text-black'
   return (
     // Mobile: the title's 50px margin is the only gap (Coral KPE = 50), not 50 + gap-6.
     <section
@@ -4247,7 +4275,7 @@ function MotionShowcaseFeaturedBand({
     >
       {s.sectionTitle && (
         <h2
-          className={`text-center max-lg:!mb-[50px] ${csSectionTitle()} text-black`}
+          className={`text-center max-lg:!mb-[50px] ${csSectionTitle()} ${textClass}`}
           style={{ marginBottom: titleMb }}
         >
           {s.sectionTitle}
@@ -4277,7 +4305,7 @@ function MotionShowcaseFeaturedBand({
           </div>
         )}
         {(row.label || row.caption) && (
-          <div className="w-full text-black">
+          <div className={`w-full ${textClass}`}>
             {row.label && (
               <p className={`text-[14px] font-normal uppercase leading-[1.03] ${CS_M_TITLE} max-lg:!normal-case max-lg:!font-normal`}>
                 {row.label}
@@ -4316,7 +4344,7 @@ function MotionShowcaseFeaturedBand({
         )}
         {(row.label || row.caption) && (
           <div
-            className={`w-full pb-[min(51px,8%)] pt-8 text-black ${captionBelow ? '' : csShell('!px-0')}`}
+            className={`w-full pb-[min(51px,8%)] pt-8 ${textClass} ${captionBelow ? '' : csShell('!px-0')}`}
           >
             <div className="text-left" style={captionInset}>
               {row.label && (
@@ -5717,8 +5745,10 @@ function ArtifactSlider({
     keepOnScreen(btn, top)
   }, [mobileExpanded])
   const mobileStack = mobileExpanded ? images : images.slice(0, cap)
+  // Follows the band like the title above it (FAS CLOSING row 6, Dec 4):
+  // white on a dark band (all 16 live), the band's text colour on a light one.
   const mobileToggleClass =
-    `mx-auto mt-2 border-b border-white pb-0.5 text-[14px] font-normal normal-case text-white transition-opacity hover:opacity-70 ${CS_M_EXPAND_BTN}`
+    `mx-auto mt-2 border-b pb-0.5 text-[14px] font-normal normal-case ${light ? 'border-white text-white' : 'border-current'} transition-opacity hover:opacity-70 ${CS_M_EXPAND_BTN}`
   const canExpandMobile = images.length > cap
 
   return (

@@ -303,6 +303,8 @@ export type Section =
       introBody?: PortableTextBlock[];
       initialVisibleCount?: number;
       readMoreLabel?: string;
+      /** View All popup colours (FAS CLOSING row 6, Dec 4); empty = CE popup defaults. */
+      popupAppearance?: Appearance;
       items?: GalleryImage[];
     })
   | (Base & {

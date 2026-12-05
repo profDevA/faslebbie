@@ -48,6 +48,17 @@ export const interventionGrid = defineType({
       name: "appearance",
       type: "appearance",
       initialValue: INTERVENTION_GRID_APPEARANCE_DEFAULTS,
+      description:
+        "Band background + text colour. “Tile / card background” = the plate behind each card (empty = white).",
+    }),
+    // FAS CLOSING row 6 (Dec 4): same popup colour fields as Core Experience.
+    // No initial value: empty = today's popup (#f5f4ec body, #4f6b76 tiles).
+    defineField({
+      name: "popupAppearance",
+      title: "View All popup — layout & colors",
+      type: "appearance",
+      description:
+        "View All popup: background, text colour, tile colour (“Tile / card background”), padding. Empty = the Core Experience popup look (cream #f5f4ec, tiles #4f6b76).",
     }),
   ],
   preview: {
