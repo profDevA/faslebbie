@@ -116,7 +116,12 @@ function PublicationSection({
 
   return (
     <section className="w-full">
-      <h2 className="text-[20px] font-normal leading-[1.6] tracking-[0.5px] text-black md:text-[24px]">
+      {/* The site's section-title style, as "My Approach" / "How I Lead And
+          Work" (Fas QA Dec 6, N12: "check to make sure this is a title and
+          this is the stuff that goes under it"). Figma 3500:41525 = 2930:211002
+          (both 65 Medium 24 / 1.6 / 0.5); the regular 400 weight made the
+          headings read like another row. */}
+      <h2 className="page-body-kicker text-black">
         {title}
       </h2>
       <div className="mt-[22px] flex w-full flex-col">

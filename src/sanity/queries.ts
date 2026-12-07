@@ -260,7 +260,10 @@ export const RESEARCH_PAGE_QUERY = defineQuery(`*[_type == "researchPage"][0]{
 
 export const TEACHING_PAGE_QUERY = defineQuery(`*[_type == "teachingPage"][0]{
   intro,
-  materials[]{ label, href, "pdfUrl": pdf.asset->url },
+  materials[]{
+    _key, label, href, passwordProtected, "pdfUrl": pdf.asset->url,
+    "hasOwnPassword": passwordProtected == true && defined(password) && password != ""
+  },
   sections[]{ kicker, body, actionKind, actionText },
   students[]{
     id, title, headline, description, span, tint, lightArt,
@@ -349,6 +352,12 @@ export const STUDY_ACCESS_PASSWORD_QUERY = defineQuery(
 // Server-only (/api/access) — the About CV / Resume own passwords, if set.
 export const ABOUT_LINK_PASSWORDS_QUERY = defineQuery(
   `*[_type == "aboutPage" && !(_id in path("drafts.**"))][0]{ cvPassword, resumePassword }`,
+);
+
+// Server-only (/api/access) — a locked Teaching material's own password, if
+// set (Studio → Teaching Page → "Teaching statement & materials", N2 Dec 6).
+export const TEACHING_MATERIAL_PASSWORD_QUERY = defineQuery(
+  `*[_type == "teachingPage" && !(_id in path("drafts.**"))][0].materials[_key == $key][0]{ passwordProtected, password }`,
 );
 
 // "What people are saying" testimonials, ordered — powers the About modal.

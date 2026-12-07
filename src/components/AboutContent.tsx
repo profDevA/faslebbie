@@ -665,7 +665,29 @@ export function AboutFooterLink({
   )
 }
 
-function AboutFooterButton({
+/**
+ * Opens a locked link once the password dialog passes (About CV / Resume;
+ * Teaching statements, Fas QA Dec 6 N2).
+ */
+export function openProtectedHref(href: string) {
+  let resolved = href.trim()
+  if (
+    !/^[a-z][a-z0-9+.-]*:/i.test(resolved) &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resolved)
+  ) {
+    resolved = `mailto:${resolved}`
+  }
+  const sameTab =
+    resolved.startsWith('mailto:') || resolved.startsWith('tel:')
+  if (sameTab) {
+    window.location.href = resolved
+    return
+  }
+  window.open(resolved, '_blank', 'noopener,noreferrer')
+}
+
+/** Locked pill (About CV / Resume; Teaching statements, Fas QA Dec 6 N2). */
+export function AboutFooterButton({
   children,
   onClick,
   showArrow = true,
@@ -725,23 +747,6 @@ export default function AboutContent({
   )
   const { gateOpen, gateScope, requestAccess, closeGate, onGateSuccess } =
     useAccessGate()
-
-  const openProtectedHref = (href: string) => {
-    let resolved = href.trim()
-    if (
-      !/^[a-z][a-z0-9+.-]*:/i.test(resolved) &&
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resolved)
-    ) {
-      resolved = `mailto:${resolved}`
-    }
-    const sameTab =
-      resolved.startsWith('mailto:') || resolved.startsWith('tel:')
-    if (sameTab) {
-      window.location.href = resolved
-      return
-    }
-    window.open(resolved, '_blank', 'noopener,noreferrer')
-  }
 
   const tree = useMemo(() => keywordTree(expansions), [expansions])
 

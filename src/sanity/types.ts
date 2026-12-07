@@ -563,7 +563,16 @@ export interface SanityExhibitionTile {
 export interface SanityTeachingPage {
   intro?: PortableTextBlock[];
   /** Teaching statement & related materials (PDF or link). */
-  materials?: { label?: string; href?: string; pdfUrl?: string }[];
+  materials?: {
+    _key?: string;
+    label?: string;
+    href?: string;
+    pdfUrl?: string;
+    /** Locked behind the password dialog (Fas QA Dec 6 N2). */
+    passwordProtected?: boolean | null;
+    /** The item's own password is set (the value stays server-side). */
+    hasOwnPassword?: boolean | null;
+  }[];
   sections?: SanityTeachingSection[];
   students?: SanityStudentProject[];
   studentsWorkIntro?: string;

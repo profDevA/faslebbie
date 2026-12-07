@@ -7,11 +7,22 @@ import type {
   TeachToken,
 } from "@/lib/teaching";
 import { hiResUrl } from "@/sanity/image";
+import type { AccessScope } from "@/lib/access";
+
+/** A Teaching statement / material pill (Studio → Teaching Page). */
+export interface TeachingMaterial {
+  label: string;
+  href: string;
+  /** Locked behind the About-style password dialog (Fas QA Dec 6 N2). */
+  passwordProtected?: boolean;
+  /** Locked item: which password opens it (own, or the site Access password). */
+  access?: AccessScope;
+}
 
 export interface TeachingContentData {
   intro: TeachToken[][];
   /** Teaching statement & materials — pills at the end of the text. */
-  materials: { label: string; href: string }[];
+  materials: TeachingMaterial[];
   sections: TeachSection[];
   students: StudentProject[];
   studentsWorkIntro: string;
@@ -65,8 +76,19 @@ export function teachingFromSanity(
   if (!data) return empty;
 
   const intro = toTokens(proseParagraphs(data.intro));
-  const materials = (data.materials ?? [])
-    .map((m) => ({ label: m.label?.trim() ?? "", href: (m.pdfUrl || m.href || "").trim() }))
+  const materials: TeachingMaterial[] = (data.materials ?? [])
+    .map((m) => {
+      const locked = Boolean(m.passwordProtected);
+      return {
+        label: m.label?.trim() ?? "",
+        href: (m.pdfUrl || m.href || "").trim(),
+        passwordProtected: locked,
+        access:
+          locked && m._key
+            ? { material: m._key, own: Boolean(m.hasOwnPassword) }
+            : undefined,
+      };
+    })
     .filter((m) => m.label && m.href);
 
   const sections: TeachSection[] = (data.sections ?? []).map((s) => ({

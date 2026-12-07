@@ -4,6 +4,11 @@ export const ACCESS_SESSION_KEY = "fas-access-unlocked";
 /** About links that can have their own password (Studio → About Page → Links). */
 export type AboutLockedLink = "cv" | "resume";
 
+/** Session key part for a locked Teaching material (`_key` in Studio). */
+function materialStorageId(key: string) {
+  return `teaching-${key}`;
+}
+
 /**
  * What a password unlocks. Undefined or `own: false` = the shared Site
  * Settings password (every protected study without its own password, About
@@ -13,15 +18,25 @@ export type AboutLockedLink = "cv" | "resume";
  * (Studio → About Page → Links → "CV password" / "Resume password", Fas
  * Nov 23) — the shared password doesn't open it and its unlock is kept apart
  * from the shared one (`fas-access-unlocked:<slug>`, `:cv`, `:resume`).
+ * `material` = a locked Teaching statement / material (Studio → Teaching Page
+ * → "Teaching statement & materials", Fas QA Dec 6 N2), by its `_key`; its
+ * own password is kept apart as `:teaching-<key>`.
  */
 export type AccessScope =
   | { slug: string; own: boolean }
   | { link: AboutLockedLink; own: boolean }
+  | { material: string; own: boolean }
   | undefined;
 
 function storageKey(scope: AccessScope) {
   if (!scope?.own) return ACCESS_SESSION_KEY;
-  return `${ACCESS_SESSION_KEY}:${"link" in scope ? scope.link : scope.slug}`;
+  const id =
+    "link" in scope
+      ? scope.link
+      : "material" in scope
+        ? materialStorageId(scope.material)
+        : scope.slug;
+  return `${ACCESS_SESSION_KEY}:${id}`;
 }
 
 export function readAccessUnlocked(scope?: AccessScope): boolean {
@@ -54,18 +69,20 @@ export async function verifyAccessPassword(
         password,
         slug: scope && "slug" in scope ? scope.slug : undefined,
         link: scope && "link" in scope ? scope.link : undefined,
+        material: scope && "material" in scope ? scope.material : undefined,
       }),
     });
     const data = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
       error?: string;
-      scope?: "study" | "link" | "site";
+      scope?: "study" | "link" | "material" | "site";
     };
     if (!res.ok || !data.ok) {
       return { ok: false, error: data.error || "Incorrect password." };
     }
     writeAccessUnlocked(
-      (data.scope === "study" || data.scope === "link") && scope
+      (data.scope === "study" || data.scope === "link" || data.scope === "material") &&
+        scope
         ? { ...scope, own: true }
         : undefined,
     );

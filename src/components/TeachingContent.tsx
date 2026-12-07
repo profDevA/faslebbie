@@ -11,8 +11,15 @@ import {
   onActivateKey,
 } from "@/components/InlineToken";
 import type { TeachSection, TeachToken } from "@/lib/teaching";
-import { AboutFooterLink } from "@/components/AboutContent";
+import {
+  AboutFooterButton,
+  AboutFooterLink,
+  openProtectedHref,
+} from "@/components/AboutContent";
+import PasswordGate from "@/components/PasswordGate";
+import { useAccessGate } from "@/hooks/useAccessGate";
 import { studentProjectPath } from "@/lib/teachingPaths";
+import type { TeachingMaterial } from "@/lib/teachingFromSanity";
 
 function StaticPill({ text }: { text: string }) {
   return (
@@ -136,10 +143,14 @@ export default function TeachingContent({
   intro: TeachToken[][];
   sections: TeachSection[];
   /** Teaching statement & materials (Studio) — About-style pills at the end. */
-  materials?: { label: string; href: string }[];
+  materials?: TeachingMaterial[];
   onSeeAllStudents: () => void;
 }) {
   const [openKey, setOpenKey] = useState<string | null>(null);
+  // Locked statements open after the same password dialog as About's CV /
+  // Resume (Fas QA Dec 6 N2: "password protected… like on the about page").
+  const { gateOpen, gateScope, requestAccess, closeGate, onGateSuccess } =
+    useAccessGate();
   const toggle = (key: string) =>
     setOpenKey((prev) => (prev === key ? null : key));
 
@@ -202,17 +213,40 @@ export default function TeachingContent({
 
       {/* Teaching statement & related materials (Fas, Nov 17: "put my teaching
           statement and related materials in a place where people can access
-          them… maybe at the end") — same pills as About's CV / Resume. */}
+          them… maybe at the end") — same pills as About's CV / Resume.
+          Research / Teaching Statement can be password protected like the
+          CV / Resume (Fas QA Dec 6 N2). */}
       {materials.length ? (
         <div className="@container/about-links mt-12">
           <div className="flex flex-wrap items-center gap-1 text-inherit sm:gap-3 sm:text-[min(3.7cqw,32px)]">
-            {materials.map((m) => (
-              <AboutFooterLink key={m.label} href={m.href}>
-                {m.label}
-              </AboutFooterLink>
-            ))}
+            {materials.map((m) =>
+              m.passwordProtected ? (
+                <AboutFooterButton
+                  key={m.label}
+                  onClick={() =>
+                    requestAccess(() => openProtectedHref(m.href), m.access)
+                  }
+                >
+                  {m.label}
+                </AboutFooterButton>
+              ) : (
+                <AboutFooterLink key={m.label} href={m.href}>
+                  {m.label}
+                </AboutFooterLink>
+              ),
+            )}
           </div>
         </div>
+      ) : null}
+
+      {materials.some((m) => m.passwordProtected) ? (
+        <PasswordGate
+          open={gateOpen}
+          message="Please enter your password."
+          scope={gateScope}
+          onClose={closeGate}
+          onSuccess={onGateSuccess}
+        />
       ) : null}
     </section>
   );

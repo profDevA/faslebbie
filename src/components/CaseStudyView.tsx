@@ -2810,9 +2810,10 @@ function DesktopMotionOldVsNew({
     which: string,
     label: string,
     rowTitle: string | undefined,
+    desktopClass = '',
   ) =>
     sl?.image ? (
-      <div className="mx-auto w-full max-lg:max-w-[353px]">
+      <div className={`mx-auto w-full max-lg:max-w-[353px] ${desktopClass}`}>
         <p className={`mb-[29px] text-left lg:hidden ${csSectionTitle()}`}>
           {label}
         </p>
@@ -2892,7 +2893,13 @@ function DesktopMotionOldVsNew({
             >
               {screen(oldSlide, 'Old screen', 'Before', rowTitle)}
               {arrow}
-              {screen(newSlide, 'New screen', 'After', rowTitle)}
+              {/* Same size as the old tablet (Fas QA Dec 6, N6: "make sure the
+                  sizes are the same, this is smaller than this"): the old PNGs
+                  carry a ~3% band-colour margin, so their tablet shows ~417 of
+                  the 430 column @1440; the new art (no margin) filled its 450
+                  column. Capped at 28.96vw (= 417 @1440), next to the arrow;
+                  columns unchanged, so the arrow and caption don't move. */}
+              {screen(newSlide, 'New screen', 'After', rowTitle, 'lg:mx-0 lg:max-w-[28.96vw]')}
               {caption(row, 'max-lg:mt-[50px] lg:pl-[2.89vw]')}
             </div>
           )
@@ -5285,6 +5292,12 @@ function HighlightCellView({
             right: `${insetHorizontal}%`,
           }}
         >
+          {/* 1px overscan on every side (clipped by the box above). Tiles are
+              fractional px tall (265.84 @1440), and Chrome on a Mac draws the
+              video a hair short, so the matte under it showed as a light line
+              along the tile's bottom edge (Fas QA Dec 6, N8: Forever's white
+              matte under Sakib's black plates). */}
+          <div className="absolute -inset-px">
           {gifSrc ? (
             // eslint-disable-next-line @next/next/no-img-element -- animated GIF asset
             <img
@@ -5320,6 +5333,7 @@ function HighlightCellView({
               className={mediaClass}
             />
           )}
+          </div>
         </div>
       </div>
       {cell.caption && <p className={captionClass}>{cell.caption}</p>}
