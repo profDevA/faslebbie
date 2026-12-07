@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react'
 
 import { SliderControls } from '@/components/PagerDots'
+import { DRAG_X, useDragSlide } from '@/hooks/useDragSlide'
 
 /**
  * Phones: one item at a time, paged with the shared `SliderControls` under the
@@ -12,7 +13,8 @@ import { SliderControls } from '@/components/PagerDots'
  *
  * Used by the OC Links "Old vs New" band (Dec 1; Israel's END DESIGN phone
  * frame `42:31047`, Nov 27 audit B #8): one Before / After pair per page
- * instead of all three pairs stacked.
+ * instead of all three pairs stacked. Swipe (or mouse drag) pages too — the
+ * pair leans after the finger and cross-fades (QA X4, Dec 6, `useDragSlide`).
  */
 export function PhonePairSlider({
   items,
@@ -25,8 +27,13 @@ export function PhonePairSlider({
 }) {
   const [active, setActive] = useState(0)
   const n = items.length
-  if (!n) return null
   const go = (dir: 1 | -1) => setActive(i => (i + dir + n) % n)
+  const { dragging, dragProps, dragClass } = useDragSlide({
+    enabled: n > 1,
+    onPrev: () => go(-1),
+    onNext: () => go(1),
+  })
+  if (!n) return null
   const layer = (i: number) =>
     `[grid-area:1/1] transition-[opacity,visibility] duration-300 ${
       i === active ? 'visible opacity-100' : 'pointer-events-none invisible opacity-0'
@@ -34,9 +41,21 @@ export function PhonePairSlider({
   const hasCaption = items.some(it => it.caption)
   return (
     <div className={`w-full ${className}`}>
-      <div className="grid w-full">
+      <div className={`grid w-full ${dragClass}`} {...dragProps}>
         {items.map((it, i) => (
-          <div key={it.key} aria-hidden={i !== active} className={layer(i)}>
+          <div
+            key={it.key}
+            aria-hidden={i !== active}
+            className={layer(i)}
+            // While dragging, the showing pair leans after the finger (a third
+            // of the drag); on release it eases back as the cross-fade runs
+            // (same 300 ms as the fade). At rest: no transform, as before.
+            style={
+              i === active && dragging
+                ? { transform: `translateX(calc(${DRAG_X} * 0.3))`, transitionProperty: 'opacity, visibility' }
+                : { transitionProperty: 'opacity, visibility, transform' }
+            }
+          >
             {it.media}
           </div>
         ))}

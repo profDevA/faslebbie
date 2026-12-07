@@ -75,6 +75,15 @@ export default function V2Hero({ content }: { content?: HomeContentData }) {
   }, [content]);
 
   useEffect(() => {
+    // No page scrollbar while the intro's 200vh track runs (Fas QA Dec 6:
+    // "the line when it loads"); back as soon as it settles or Home unmounts.
+    if (!introActive) return;
+    const root = document.documentElement;
+    root.classList.add("home-intro-hide-scrollbar");
+    return () => root.classList.remove("home-intro-hide-scrollbar");
+  }, [introActive]);
+
+  useEffect(() => {
     // Settled return-to-Home: same visual shell as post-intro, so pin scroll
     // at top (client nav can restore a mid-page offset and squash spacing).
     if (!introActive) {

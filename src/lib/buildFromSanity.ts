@@ -55,6 +55,21 @@ function mapCaseStudyDetail(
   };
 }
 
+/** Studio "Live site link" → the popup's last block; empty / not http(s) = none.
+ *  Link text: Studio "Live site link text", else the address without
+ *  https:// , www. and a trailing slash ("leoneysupply.com"). */
+function liveLink(
+  p: SanityBuildProject,
+  titles: BuildSectionTitles,
+): BuildProject["liveLink"] {
+  const href = p.liveUrl?.trim();
+  if (!href || !/^https?:\/\//i.test(href)) return undefined;
+  const label =
+    p.liveLabel?.trim() ||
+    href.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+  return { title: titles.liveSite, href, label };
+}
+
 /** Sanity Build page only — no in-code seed fallback. */
 export function buildFromSanity(
   data: SanityBuildPage | null | undefined,
@@ -88,6 +103,7 @@ export function buildFromSanity(
       subtitle: p.subtitle ?? "",
       blurb: p.blurb ?? "",
       caseStudyDetail: mapCaseStudyDetail(p.caseStudyDetail, titles),
+      liveLink: liveLink(p, titles),
     };
   });
 

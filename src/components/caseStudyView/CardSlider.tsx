@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { SliderControls } from '@/components/PagerDots'
+import { DRAG_X, useDragSlide } from '@/hooks/useDragSlide'
 
 // Life of a Miner card slider — the reference is horizonx.so/explore/lumina
 // (Fas, Nov 13: "mimic the exact one"). Re-measured Nov 17 and copied:
@@ -21,7 +22,8 @@ import { SliderControls } from '@/components/PagerDots'
 // black corners baked into some Figma pages never show. Long lists slide the
 // dots inside the pill (Life of a Miner has 68).
 // Autoplay pauses while hovered / touched and restarts after a manual move;
-// off with prefers-reduced-motion.
+// off with prefers-reduced-motion. Mouse drag + touch swipe follow the pointer
+// like HorizonX (QA X4, Dec 6 — shared `useDragSlide`; was a touch-only jump).
 // Studio: Showcase Gallery → Tap to expand off → Slider style "Cards".
 // Lives in its own module: adding it to CaseStudyView.tsx made the Next build's
 // page-data workers die with a V8 "Zone Allocation failed" (Nov 11).
@@ -57,7 +59,6 @@ export function CardSlider({
   const viewportRef = useRef<HTMLDivElement>(null)
   const [viewportW, setViewportW] = useState(0)
   const [desktop, setDesktop] = useState(true)
-  const touchStartX = useRef<number | null>(null)
   const [paused, setPaused] = useState(false)
   // Bumped on every manual move so the autoplay timer starts over.
   const [autoplayRun, setAutoplayRun] = useState(0)
@@ -125,12 +126,11 @@ export function CardSlider({
     }
   }, [index, n])
 
-  const onTouchEnd = (clientX: number) => {
-    if (touchStartX.current == null) return
-    const dx = clientX - touchStartX.current
-    if (Math.abs(dx) >= 40) go(dx > 0 ? -1 : 1)
-    touchStartX.current = null
-  }
+  const { dragging, dragProps, dragClass } = useDragSlide({
+    enabled: n > 1,
+    onPrev: () => go(-1),
+    onNext: () => go(1),
+  })
 
   const loop = n > 0 ? [...cards, ...cards, ...cards] : []
   const cardFrac = desktop ? CARD_SLIDER.desktopCardW : CARD_SLIDER.mobileCardW
@@ -145,9 +145,12 @@ export function CardSlider({
   const cardWidth = measured ? `${cardW}px` : 'calc(var(--cs-card-w) * 1vw)'
   const slotWidth = measured ? `${slotW}px` : cssSlot
   const translate = measured
-    ? `translateX(${viewportW / 2 - (index + 0.5) * slotW}px)`
+    ? dragging
+      ? `translateX(calc(${viewportW / 2 - (index + 0.5) * slotW}px + ${DRAG_X}))`
+      : `translateX(${viewportW / 2 - (index + 0.5) * slotW}px)`
     : `translateX(calc(50vw - ${index + 0.5} * ${cssSlot}))`
-  const moveTransition = noAnim ? 'none' : `transform ${CARD_SLIDER.transitionMs}ms ease-in-out`
+  const moveTransition =
+    noAnim || dragging ? 'none' : `transform ${CARD_SLIDER.transitionMs}ms ease-in-out`
 
   return (
     <div
@@ -157,17 +160,12 @@ export function CardSlider({
     >
       <div
         ref={viewportRef}
-        className="w-full overflow-hidden"
+        className={`w-full overflow-hidden ${dragClass}`}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
-        onTouchStart={e => {
-          touchStartX.current = e.touches[0]?.clientX ?? 0
-          setPaused(true)
-        }}
-        onTouchEnd={e => {
-          onTouchEnd(e.changedTouches[0]?.clientX ?? 0)
-          setPaused(false)
-        }}
+        onTouchStart={() => setPaused(true)}
+        onTouchEnd={() => setPaused(false)}
+        {...dragProps}
       >
         <div
           className="flex items-center"

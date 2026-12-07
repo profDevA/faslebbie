@@ -6,9 +6,19 @@ import PopupShell, {
   PopupPagerButton,
 } from "@/components/PopupShell";
 import { SliderControls } from "@/components/PagerDots";
+import { dragLeanStyle, useDragSlide } from "@/hooks/useDragSlide";
 import type { StudentProject } from "@/lib/teaching";
 
-function Slide({ project, index }: { project: StudentProject; index: number }) {
+function Slide({
+  project,
+  index,
+  dragging,
+}: {
+  project: StudentProject;
+  index: number;
+  /** The image box is being dragged: the showing image leans after it. */
+  dragging: boolean;
+}) {
   // All of the project's images are mounted at once (stacked) and only the
   // current one is visible, so they download when the popup opens and Previous
   // / Next switch instantly — swapping one <img> src waited ~1 s per click for
@@ -28,6 +38,10 @@ function Slide({ project, index }: { project: StudentProject; index: number }) {
             src={src}
             alt={i === index ? project.headline || project.title : ""}
             aria-hidden={i !== index}
+            draggable={false}
+            // Drag / swipe (QA X4): the showing image follows the pointer; the
+            // next one shows in place on release (opacity swap, as the ‹ ›).
+            style={dragLeanStyle({ active: i === index, dragging, ms: 250, factor: 1 })}
             className={`absolute inset-0 h-full w-full object-cover ${
               i === index ? "opacity-100" : "pointer-events-none opacity-0"
             }`}
@@ -95,6 +109,14 @@ function Carousel({
     return () => window.removeEventListener("keydown", onKey);
   }, [goSlide, onPastEdge, slide, slideCount]);
 
+  // QA X4 (Dec 6): drag / swipe the image box = the ‹ › arrows (±1 image,
+  // looping inside the project); keys, dots and the project pager unchanged.
+  const { dragging, dragProps, dragClass } = useDragSlide({
+    enabled: slideCount > 1,
+    onPrev: () => goSlide(-1),
+    onNext: () => goSlide(1),
+  });
+
   return (
     <>
       {/* Mobile Figma 2971:218674 — copy first, then image (scroll in shell body). */}
@@ -127,8 +149,11 @@ function Carousel({
         ) : null}
       </div>
 
-      <div className="relative order-2 h-[min(52vh,440px)] min-h-[220px] shrink-0 overflow-hidden bg-[#e5eff1] max-lg:w-full lg:order-1 lg:h-auto lg:min-h-[480px]">
-        <Slide project={project} index={slide} />
+      <div
+        className={`relative order-2 h-[min(52vh,440px)] min-h-[220px] shrink-0 overflow-hidden bg-[#e5eff1] max-lg:w-full lg:order-1 lg:h-auto lg:min-h-[480px] ${dragClass}`}
+        {...dragProps}
+      >
+        <Slide project={project} index={slide} dragging={dragging} />
         {slideCount > 1 && (
           // Shared slide control (Nov 20: one pager style site-wide).
           <div className="absolute inset-x-0 bottom-0 flex h-12 items-center justify-center bg-black/65 backdrop-blur-[2px] lg:h-[74px] lg:bg-gradient-to-t lg:from-black/55 lg:to-transparent lg:backdrop-blur-none">

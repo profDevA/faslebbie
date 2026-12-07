@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import BlogsWatermark from "@/components/BlogsWatermark";
 import MediaBody from "@/components/MediaBody";
 import MediaPopup from "@/components/MediaPopup";
@@ -53,22 +54,33 @@ export default function BlogsBody({
   podcastPageOn?: boolean;
 }) {
   const [tab, setTabState] = useState<Tab>(() => tabInAddressBar() ?? initialTab);
-  // Switching tabs swaps the address in place (no history entry), like
-  // Teaching's .philosophy / .student projects.
+  // The tab follows the address (Fas, Dec 6 QA X8, same fix as Teaching): nav
+  // "Words + Media" while on /blogs/media can keep this component mounted and
+  // only change the path, and Back / Forward change it too. usePathname
+  // follows Next navigations and our own pushState / replaceState calls.
+  const pathname = usePathname();
+  const [syncedPath, setSyncedPath] = useState(pathname);
+  if (pathname !== syncedPath) {
+    setSyncedPath(pathname);
+    const t = blogsTabFromPath(pathname);
+    if (t && t !== tab) setTabState(t);
+  }
+  // A new tab opens at its top (toggle, nav, Back / Forward). Not on mount:
+  // Back from a post keeps the list where it was.
+  const shownTab = useRef(tab);
+  useLayoutEffect(() => {
+    if (shownTab.current === tab) return;
+    shownTab.current = tab;
+    window.scrollTo(0, 0);
+  }, [tab]);
+  // Switching tabs adds a history entry, so Back returns to the other tab
+  // (was replaceState: Back left Words + Media).
   const setTab = (next: Tab) => {
+    if (next === tab) return;
     setTabState(next);
     const path = BLOGS_TAB_PATHS[next];
-    if (window.location.pathname !== path) window.history.replaceState(null, "", path);
+    if (window.location.pathname !== path) window.history.pushState(null, "", path);
   };
-  // Back / Forward: read the tab back from the address.
-  useEffect(() => {
-    const sync = () => {
-      const t = tabInAddressBar();
-      if (t) setTabState(t);
-    };
-    window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
-  }, []);
   // Each media popup has an address: /blogs/media/<talk slug> (the featured
   // podcast uses its title slug). Closing returns to /blogs/media.
   // Podcast page on (Nov 30): the featured podcast is its own page

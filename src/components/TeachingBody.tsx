@@ -16,7 +16,8 @@ import {
 } from "@/lib/reveal";
 import { useReveal } from "@/lib/useReveal";
 import { useScrollTopOnMount } from "@/lib/useScrollTopOnMount";
-import { useCallback, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useCallback, useLayoutEffect, useState } from "react";
 import { EXTRA_STUDENT_IDS } from "@/lib/studentWorksLayout";
 import { STUDENT_PROJECTS_PATH, studentProjectPath } from "@/lib/teachingPaths";
 
@@ -66,8 +67,9 @@ export default function TeachingBody({
     initialStudent ? "works" : initialView,
   );
   const [studentId, setStudentId] = useState<string | null>(initialStudent);
-  // "See All" is page state only now (no ?all=1); a student hidden behind it
-  // opens the full grid.
+  // "See All" is page state only now (no ?all=1). The grid opens collapsed
+  // (Fas, Dec 6 QA X7: "See all student projects" landed on "See Less");
+  // only a student hidden behind "See All" opens it expanded.
   const [showAll, setShowAll] = useState(
     Boolean(initialStudent && EXTRA_STUDENT_IDS.has(initialStudent)),
   );
@@ -77,46 +79,45 @@ export default function TeachingBody({
   const blurPx = revealBlur(r);
   const blur = blurPx ? `blur(${blurPx}px)` : undefined;
 
+  // The view follows the address (Fas, Dec 6 QA X8): nav "Teaching" while on
+  // /teaching/student-projects can keep this component mounted and only change
+  // the path, and Back / Forward change it too. usePathname follows Next
+  // navigations and our own pushState / replaceState calls.
+  const pathname = usePathname();
+  const [syncedPath, setSyncedPath] = useState(pathname);
+  if (pathname !== syncedPath) {
+    setSyncedPath(pathname);
+    if (pathname === "/teaching" || pathname.startsWith(STUDENT_PROJECTS_PATH)) {
+      const { view: v, student } = stateFromPath(pathname);
+      if (v !== view) {
+        setViewState(v);
+        setShowAll(false);
+      }
+      setStudentId(student);
+      if (student && EXTRA_STUDENT_IDS.has(student)) setShowAll(true);
+    }
+  }
+
+  // A new view opens at its top (toggle, "See all student projects", nav, Back).
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view]);
+
+  // Switching views adds a history entry, so Back returns to the other view.
   const setView = useCallback(
     (next: View) => {
       if (next === view) return;
       setViewState(next);
-      setAddress(pathFor(next));
+      setShowAll(false);
+      setAddress(pathFor(next), true);
     },
     [view],
   );
 
-  // Back / Forward: read the state back from the path.
-  useEffect(() => {
-    const syncFromBar = () => {
-      const { view: v, student } = stateFromPath(window.location.pathname);
-      setViewState(v);
-      setStudentId(student);
-      if (student && EXTRA_STUDENT_IDS.has(student)) setShowAll(true);
-    };
-    window.addEventListener("popstate", syncFromBar);
-    return () => window.removeEventListener("popstate", syncFromBar);
-  }, []);
-
-  const switchView = (next: View) => {
-    if (next === view) return;
-    setView(next);
-    window.scrollTo({ top: 0 });
-  };
-
   const openId =
     studentId && students.some((s) => s.id === studentId) ? studentId : null;
 
-  useEffect(() => {
-    if (openId && view !== "works") setView("works");
-  }, [openId, view, setView]);
-
-  const seeAllStudents = () => {
-    setViewState("works");
-    setShowAll(true);
-    setAddress(STUDENT_PROJECTS_PATH);
-    window.scrollTo({ top: 0 });
-  };
+  const seeAllStudents = () => setView("works");
 
   // Opening a student pushes its address (Back closes the popup); Previous /
   // Next inside the popup replace it — same as Build and Research.
@@ -137,7 +138,7 @@ export default function TeachingBody({
   const collapseAll = () => setShowAll(false);
 
   const viewToggle = (
-    <ViewToggle views={VIEWS} labels={VIEW_LABELS} value={view} onChange={switchView} />
+    <ViewToggle views={VIEWS} labels={VIEW_LABELS} value={view} onChange={setView} />
   );
 
   return (

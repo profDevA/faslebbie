@@ -19,6 +19,9 @@ export const BUILD_SECTION_TITLE_DEFAULTS = {
   howItWorks: "How it works",
   outputVisuals: "Output visuals",
   insights: "Insight grid",
+  // Fas, Dec 6 QA (X6): the popup's last block links to the live product
+  // (Figma 2971:219110 "Live CTA" slot). Shown only when a project has a link.
+  liveSite: "Live site",
 } as const;
 
 export type BuildSectionTitles = Record<keyof typeof BUILD_SECTION_TITLE_DEFAULTS, string>;
@@ -61,4 +64,8 @@ export interface BuildProject {
   subtitle: string;
   blurb: string;
   caseStudyDetail?: BuildCaseStudyDetail;
+  /** Studio "Live site link" (Modal tab): the popup's last block, a red link
+   *  opening the product in a new tab. undefined = no block (Fas, Dec 6 QA:
+   *  Leoney → leoneysupply.com). */
+  liveLink?: { title: string; href: string; label: string };
 }

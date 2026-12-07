@@ -284,7 +284,11 @@ body {
 @media (hover: hover) and (pointer: fine) {
   .has-dot-cursor,
   .has-dot-cursor a,
-  .has-dot-cursor button {
+  .has-dot-cursor button,
+  /* Draggable sliders (useDragSlide's cursor-grab / active:cursor-grabbing):
+     only the dot, no native grab hand next to it (Xian, Dec 7). */
+  .has-dot-cursor .cursor-grab,
+  .has-dot-cursor .cursor-grab:active {
     cursor: none;
   }
 }
@@ -657,4 +661,14 @@ body {
     filter: none;
     transform: none;
   }
+}
+
+/* Home intro (V2Hero): the scroll-driven reveal runs on a 200vh track, so the
+   page scrollbar flashed at the right edge while it played (Fas QA Dec 6, "the
+   line when it loads"). Hidden only while the intro runs; scrolling unchanged. */
+html.home-intro-hide-scrollbar {
+  scrollbar-width: none;
+}
+html.home-intro-hide-scrollbar::-webkit-scrollbar {
+  display: none;
 }

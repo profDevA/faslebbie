@@ -20,6 +20,7 @@ import { SliderControls } from '@/components/PagerDots'
 import { PhonePairSlider } from '@/components/caseStudyView/PhonePairSlider'
 import PopupShell, { PopupDots, PopupPagerButton } from '@/components/PopupShell'
 import { CardSlider } from '@/components/caseStudyView/CardSlider'
+import { DRAG_X, dragLeanStyle, useDragSlide } from '@/hooks/useDragSlide'
 import { CaseStudyProse, withoutBlankProse } from '@/components/caseStudyView/Prose'
 import {
   bandStyle,
@@ -590,12 +591,17 @@ function CsOverviewVideo({
    *  device exports as a rectangle; Xian Nov 4: "remove it everywhere"). */
   showFrame = false,
   poster,
+  /** Always muted, no Sound button even if the file has a sound track —
+   *  Project Highlights (Fas QA Dec 6: "highlights reel → no sound; full
+   *  video → sound"). */
+  noSound = false,
 }: {
   src: string
   className?: string
   style?: CSSProperties
   showFrame?: boolean
   poster?: string
+  noSound?: boolean
 }) {
   const ref = useRef<HTMLVideoElement>(null)
   const size = useContext(VideoSizeContext)[src]
@@ -603,7 +609,7 @@ function CsOverviewVideo({
    *  `videoSize.ts`): Fas, Dec 1 — "whenever we upload video, the user should
    *  have the option" to mute / unmute. Automatic, no Studio switch; a video
    *  exported without sound gets no button. */
-  const hasSound = size?.[2] === true
+  const hasSound = !noSound && size?.[2] === true
   const [muted, setMuted] = useState(true)
   const [inView, setInView] = useState(false)
   const [armed, setArmed] = useState(false)
@@ -2232,15 +2238,10 @@ function DesktopMotionPosterCarousel({
     },
     [n],
   )
-  const [dragDx, setDragDx] = useState(0)
   const [slideWidth, setSlideWidth] = useState(0)
-  const [motionEnabled, setMotionEnabled] = useState(true)
-  const dragStartX = useRef<number | null>(null)
-  const dragging = useRef(false)
   const viewportRef = useRef<HTMLDivElement>(null)
   const pagingLocked = useRef(false)
   const canPage = n > 1
-  const dragThresholdPx = 40
   const transitionMs = DESKTOP_MOTION_SHOWCASE_DEFAULTS.slideTransitionMs
   const slideMotionMs = reduceMotion ? 0 : transitionMs
   const slideEase = DESKTOP_MOTION_SHOWCASE_DEFAULTS.slideTransitionEasing
@@ -2272,17 +2273,9 @@ function DesktopMotionPosterCarousel({
     return () => io.disconnect()
   }, [n, want])
 
-  const trackOffsetPx = -activeIndex * slideWidth + dragDx
-  const trackTransition =
-    motionEnabled && !reduceMotion && slideWidth > 0
-      ? `transform ${slideMotionMs}ms ${slideEase}`
-      : 'none'
-
   const go = (dir: 1 | -1) => {
     if (!canPage || pagingLocked.current) return
     pagingLocked.current = true
-    setMotionEnabled(true)
-    setDragDx(0)
     const next = (activeIndex + dir + n) % n
     setIndex(next)
     want(next)
@@ -2290,25 +2283,17 @@ function DesktopMotionPosterCarousel({
       pagingLocked.current = false
     }, slideMotionMs + 40)
   }
-
-  const finishDrag = (clientX: number, target: HTMLElement, pointerId: number) => {
-    if (!dragging.current || dragStartX.current == null) return
-    const dx = clientX - dragStartX.current
-    dragging.current = false
-    dragStartX.current = null
-    try {
-      target.releasePointerCapture(pointerId)
-    } catch {
-      /* already released */
-    }
-    setMotionEnabled(true)
-    if (canPage && Math.abs(dx) >= dragThresholdPx) {
-      setDragDx(0)
-      go(dx > 0 ? -1 : 1)
-      return
-    }
-    setDragDx(0)
-  }
+  // The first slider that dragged (QA X4, Dec 6: the reference feel); its
+  // drag code is now the shared hook every slider uses.
+  const { dragging, dragProps, dragClass } = useDragSlide({
+    enabled: canPage,
+    onPrev: () => go(-1),
+    onNext: () => go(1),
+  })
+  const trackTransition =
+    !dragging && !reduceMotion && slideWidth > 0
+      ? `transform ${slideMotionMs}ms ${slideEase}`
+      : 'none'
 
   if (!n) return null
 
@@ -2331,32 +2316,13 @@ function DesktopMotionPosterCarousel({
       >
         <div
           ref={viewportRef}
-          className={`w-full touch-pan-y overflow-hidden select-none ${viewportClass} ${
-            canPage ? 'cursor-grab active:cursor-grabbing' : ''
-          }`}
-          onPointerDown={e => {
-            if (!canPage || e.button !== 0) return
-            dragging.current = true
-            setMotionEnabled(false)
-            dragStartX.current = e.clientX
-            setDragDx(0)
-            e.currentTarget.setPointerCapture(e.pointerId)
-          }}
-          onPointerMove={e => {
-            if (!dragging.current || dragStartX.current == null) return
-            setDragDx(e.clientX - dragStartX.current)
-          }}
-          onPointerUp={e =>
-            finishDrag(e.clientX, e.currentTarget, e.pointerId)
-          }
-          onPointerCancel={e =>
-            finishDrag(e.clientX, e.currentTarget, e.pointerId)
-          }
+          className={`w-full touch-pan-y overflow-hidden select-none ${viewportClass} ${dragClass}`}
+          {...dragProps}
         >
           <div
             className="flex w-full will-change-transform"
             style={{
-              transform: `translateX(${trackOffsetPx}px)`,
+              transform: `translateX(calc(${-activeIndex * slideWidth}px + ${DRAG_X}))`,
               transition: trackTransition,
             }}
           >
@@ -2446,8 +2412,6 @@ function DesktopMotionPosterCarousel({
           onSelect={i => {
             if (i === activeIndex || pagingLocked.current) return
             pagingLocked.current = true
-            setMotionEnabled(true)
-            setDragDx(0)
             setIndex(i)
             want(i)
             window.setTimeout(() => {
@@ -3099,7 +3063,6 @@ function InterventionCarouselBlock({
   const n = slides.length
   const [index, setIndex] = useState(0)
   const reduceMotion = usePrefersReducedMotion()
-  const touchStartX = useRef<number | null>(null)
   const pagingLocked = useRef(false)
   const kicker = s.sectionTitle?.trim() || 'Design Interventions'
   const canPage = n > 1
@@ -3122,16 +3085,12 @@ function InterventionCarouselBlock({
     }, slideMotionMs + 40)
   }
 
-  const onPosterTouchStart = (clientX: number) => {
-    touchStartX.current = clientX
-  }
-
-  const onPosterTouchEnd = (clientX: number) => {
-    if (touchStartX.current == null || !canPage) return
-    const dx = clientX - touchStartX.current
-    if (Math.abs(dx) >= 40) go(dx > 0 ? -1 : 1)
-    touchStartX.current = null
-  }
+  // QA X4 (Dec 6): mouse drag as well as the old touch swipe (shared hook).
+  const { dragging, dragProps, dragClass } = useDragSlide({
+    enabled: canPage,
+    onPrev: () => go(-1),
+    onNext: () => go(1),
+  })
 
   return (
     <section
@@ -3147,10 +3106,9 @@ function InterventionCarouselBlock({
         {slides.length > 0 && (
           <div className="w-full shrink-0 lg:pt-14">
             <div
-              className={`grid w-full overflow-hidden bg-white ${INTERVENTION_CAROUSEL_POSTER_SHADOW_CLASS}`}
+              className={`grid w-full overflow-hidden bg-white ${INTERVENTION_CAROUSEL_POSTER_SHADOW_CLASS} ${dragClass}`}
               style={{ aspectRatio: INTERVENTION_CAROUSEL_POSTER_ASPECT }}
-              onTouchStart={e => onPosterTouchStart(e.touches[0]?.clientX ?? 0)}
-              onTouchEnd={e => onPosterTouchEnd(e.changedTouches[0]?.clientX ?? 0)}
+              {...dragProps}
             >
               {slides.map((sl, i) =>
                 sl.image ? (
@@ -3160,11 +3118,18 @@ function InterventionCarouselBlock({
                     src={sl.image}
                     alt={sl.title || kicker}
                     aria-hidden={i !== index}
-                    className={`col-start-1 row-start-1 size-full object-contain object-left-top ${slideMotionClass} ${
+                    draggable={false}
+                    className={`col-start-1 row-start-1 size-full object-contain object-left-top ${
                       i === index
                         ? 'pointer-events-auto opacity-100'
                         : 'pointer-events-none opacity-0'
                     }`}
+                    style={dragLeanStyle({
+                      active: i === index,
+                      dragging,
+                      ms: slideMotionMs,
+                      fade: true,
+                    })}
                   />
                 ) : null,
               )}
@@ -5172,6 +5137,7 @@ function HighlightVideoCardView({
                 src={src}
                 poster={cell.posterImage}
                 showFrame={false}
+                noSound
                 className={media}
               />
             )}
@@ -5341,6 +5307,7 @@ function HighlightCellView({
                 src={motionSrc}
                 poster={cell.posterImage || stillSrc}
                 showFrame={false}
+                noSound
                 className={mediaClass}
               />
             )
@@ -5731,6 +5698,12 @@ function ArtifactSlider({
   const translateX = -index * step
   const fallbackW = `calc((100% - ${(visible - 1) * GAP}px) / ${visible})`
   const canPage = n > visible
+  // QA X4 (Dec 6, Life of a Miner / DVA): drag or swipe as well as the arrows.
+  const { dragging, dragProps, dragClass } = useDragSlide({
+    enabled: canPage,
+    onPrev: () => go(-1),
+    onNext: () => go(1),
+  })
   const cap = Math.max(1, mobileInitial)
   const [mobileExpanded, setMobileExpanded] = useState(false)
   // Mobile QA round 2 R3, Nov 23: Load Less shrinks the list above the button; keep the
@@ -5817,13 +5790,15 @@ function ArtifactSlider({
             labels={images.map((_, i) => `Artifact ${i + 1} of ${n}`)}
           />
         )}
-        <div ref={viewportRef} className="overflow-hidden">
+        <div ref={viewportRef} className={`overflow-hidden ${dragClass}`} {...dragProps}>
           <div
             className="flex"
             style={{
               gap: GAP,
-              transform: `translateX(${translateX}px)`,
-              transition: noAnim ? 'none' : 'transform 600ms ease',
+              transform: dragging
+                ? `translateX(calc(${translateX}px + ${DRAG_X}))`
+                : `translateX(${translateX}px)`,
+              transition: noAnim || dragging ? 'none' : 'transform 600ms ease',
               willChange: 'transform',
             }}
           >
@@ -5851,6 +5826,7 @@ function ArtifactSlider({
                     <img
                       src={src}
                       alt=""
+                      draggable={false}
                       className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
                     />
                   </div>
@@ -5943,8 +5919,16 @@ function CenterSlider({
     }
   }, [index, n])
 
+  // QA X4 (Dec 6): drag / swipe like the other sliders, phones too.
+  const { dragging, dragProps, dragClass } = useDragSlide({
+    enabled: n > 1,
+    onPrev: () => go(-1),
+    onNext: () => go(1),
+  })
+
+  // Autoplay stops while a drag is held and starts its 6 s over after it.
   useEffect(() => {
-    if (n < 2) return
+    if (n < 2 || dragging) return
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     const id = window.setInterval(() => {
       if (locked.current) return
@@ -5955,7 +5939,7 @@ function CenterSlider({
       }, 820)
     }, 6000)
     return () => window.clearInterval(id)
-  }, [n])
+  }, [n, dragging])
 
   const loop = n > 0 ? [...images, ...images, ...images] : []
   // h / w per slide from the `-{w}x{h}.` in its Sanity URL (no wait for onLoad);
@@ -6009,13 +5993,16 @@ function CenterSlider({
       <div
         ref={viewportRef}
         // Phones: room for the ×1.2337 centre above / below (9.75vw).
-        className={`overflow-x-hidden overflow-y-visible lg:py-[min(4.03vw,58px)] ${phone ? 'py-[10vw]' : 'py-[2vw]'}`}
+        className={`overflow-x-hidden overflow-y-visible lg:py-[min(4.03vw,58px)] ${phone ? 'py-[10vw]' : 'py-[2vw]'} ${dragClass}`}
+        {...dragProps}
       >
         <div
           className="flex items-center"
           style={{
-            transform: `translateX(${translateX}px)`,
-            transition: noAnim ? 'none' : 'transform 800ms ease-in-out',
+            transform: dragging
+              ? `translateX(calc(${translateX}px + ${DRAG_X}))`
+              : `translateX(${translateX}px)`,
+            transition: noAnim || dragging ? 'none' : 'transform 800ms ease-in-out',
             willChange: 'transform',
           }}
         >
@@ -6074,6 +6061,7 @@ function CenterSlider({
                       key={isCtr ? `c-${realIdx}` : `s-${i}`}
                       src={src}
                       alt=""
+                      draggable={false}
                       className={`absolute inset-0 h-full w-full object-cover object-top ${isCtr ? 'cs-center-pan' : ''}`}
                     />
                     <div
@@ -6156,6 +6144,13 @@ function ArtifactLightbox({
   const [frame, setFrame] = useState<ViewportRect | null>(null)
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null)
   const imgRef = useRef<HTMLImageElement>(null)
+  // QA X4 (Dec 6): drag / swipe to the next image too (arrow keys unchanged).
+  // A drag that ends on the dark surround doesn't close the viewer.
+  const { dragging, dragProps, dragClass } = useDragSlide({
+    enabled: n > 1,
+    onPrev: () => onIndex((index - 1 + n) % n),
+    onNext: () => onIndex((index + 1) % n),
+  })
 
   useEffect(() => {
     setNatural(null)
@@ -6253,17 +6248,23 @@ function ArtifactLightbox({
         paddingRight: insetX,
       }}
       onClick={onClose}
-      className="box-border flex items-center justify-center bg-[#1a1a1a] animate-[panel-in_0.2s_ease-out]"
+      {...dragProps}
+      className={`box-border flex items-center justify-center bg-[#1a1a1a] animate-[panel-in_0.2s_ease-out] ${dragClass}`}
     >
       <div
+        // A new plate per image: the next one shows in place; only a short
+        // drag that springs back eases home.
+        key={index}
         className="relative bg-white leading-none"
         onClick={e => e.stopPropagation()}
+        style={dragLeanStyle({ active: true, dragging, ms: 250, factor: 1 })}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- artifact art */}
         <img
           ref={imgRef}
           src={images[index]}
           alt=""
+          draggable={false}
           className="block"
           style={
             scale != null && natural

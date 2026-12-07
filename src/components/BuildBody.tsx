@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useLayoutEffect, useMemo, useState } from "react";
 import PagePortrait, { PORTRAIT_STICKY_TOP } from "@/components/PagePortrait";
 import BuildContent from "@/components/BuildContent";
 import BuildGallery from "@/components/BuildGallery";
@@ -41,23 +42,32 @@ export default function BuildBody({
 
   useScrollTopOnMount();
   // Clean addresses since Dec 1 (no query strings — Fas, Nov 20; was
-  // ?view=img): switching swaps /build ↔ /build/img in place, like Teaching.
+  // ?view=img): /build (.txt) and /build/img (.img).
   const [view, setViewState] = useState<View>(() => viewInAddressBar() ?? initialView);
-  const setView = (next: View) => {
+  // The view follows the address (Fas, Dec 6 QA X8, same fix as Teaching):
+  // nav "Build" while on /build/img can keep this component mounted and only
+  // change the path, and Back / Forward change it too. usePathname follows
+  // Next navigations and our own pushState / replaceState calls. A project
+  // popup's address (/build/<project>) keeps the view behind it.
+  const pathname = usePathname();
+  const [syncedPath, setSyncedPath] = useState(pathname);
+  if (pathname !== syncedPath) {
+    setSyncedPath(pathname);
+    const v = buildViewFromPath(pathname);
+    if (v && v !== view) setViewState(v);
+  }
+  // A new view opens at its top (toggle, nav, Back / Forward).
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view]);
+  // Switching views adds a history entry, so Back returns to the other view
+  // (was replaceState: Back left Build).
+  const switchView = (next: View) => {
+    if (next === view) return;
     setViewState(next);
     const path = BUILD_VIEW_PATHS[next];
-    if (window.location.pathname !== path) window.history.replaceState(null, "", path);
+    if (window.location.pathname !== path) window.history.pushState(null, "", path);
   };
-  // Back / Forward: read the view back from the address (a project popup's
-  // address keeps the view behind it).
-  useEffect(() => {
-    const sync = () => {
-      const v = viewInAddressBar();
-      if (v) setViewState(v);
-    };
-    window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
-  }, []);
   // Each project popup has an address, /build/<project> (Fas, Nov 19 QA: "I
   // don't see the URL changing for the build pages"): opening pushes it,
   // Previous / Next replace it, closing goes back to the view's address
@@ -75,12 +85,6 @@ export default function BuildBody({
   const opacity = revealOpacity(r);
   const blurPx = revealBlur(r);
   const blur = blurPx ? `blur(${blurPx}px)` : undefined;
-
-  const switchView = (next: View) => {
-    if (next === view) return;
-    setView(next);
-    window.scrollTo({ top: 0 });
-  };
 
   const viewToggle = (
     <ViewToggle views={BUILD_VIEWS} value={view} onChange={switchView} />

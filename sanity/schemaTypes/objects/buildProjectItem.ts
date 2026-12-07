@@ -131,6 +131,25 @@ export const buildProjectItem = defineType({
         "Popup scroll — “Output visuals” block. Middle screenshot Israel uploads.",
       group: "modal",
     }),
+    // Fas, Dec 6 QA (X6): "make sure this is clickable… it can take them to
+    // leoneysupply.com". The popup's last block (Figma 2971:219110 "Live CTA").
+    defineField({
+      name: "liveUrl",
+      title: "Live site link",
+      type: "url",
+      description:
+        "The product's own website, e.g. https://leoneysupply.com. Set = a red link at the end of the popup that opens the site in a new tab. Empty = no link.",
+      validation: (r) => r.uri({ scheme: ["http", "https"] }),
+      group: "modal",
+    }),
+    defineField({
+      name: "liveLabel",
+      title: "Live site link text",
+      type: "string",
+      description:
+        "The words of the link. Empty = the address without https:// (e.g. leoneysupply.com). The title above it is in Popup section titles → Live site.",
+      group: "modal",
+    }),
     defineField({
       name: "conceptPreview",
       title: "Concept preview",

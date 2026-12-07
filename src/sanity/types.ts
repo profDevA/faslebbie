@@ -611,6 +611,10 @@ export interface SanityBuildProject {
   panelColor?: SanityColor;
   /** Studio "Popup image size" — empty = padded. */
   panelImageFit?: "padded" | "fill";
+  /** Studio "Live site link" — empty = no link block in the popup. */
+  liveUrl?: string;
+  /** Studio "Live site link text" — empty = the address without https:// . */
+  liveLabel?: string;
 }
 
 export interface SanityBuildPage {

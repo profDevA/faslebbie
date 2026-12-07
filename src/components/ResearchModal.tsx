@@ -6,6 +6,7 @@ import PopupShell, {
   PopupPagerButton,
 } from "@/components/PopupShell";
 import { SlideArrow } from "@/components/PagerDots";
+import { dragLeanStyle, useDragSlide } from "@/hooks/useDragSlide";
 import {
   researchBreadcrumbRoot,
   researchPagerIds,
@@ -341,18 +342,32 @@ function FieldNotesView({
   }, [goImage]);
 
   const src = images[Math.min(slide, Math.max(images.length - 1, 0))];
+  // QA X4 (Dec 6): drag / swipe the images too (arrows + keys unchanged).
+  const { dragging, dragProps, dragClass } = useDragSlide({
+    enabled: images.length > 1,
+    onPrev: () => goImage(-1),
+    onNext: () => goImage(1),
+  });
 
   // Israel's field-note images are his Figma image panel exported whole (549×797
   // at 2× = 1099×1594, holistic "Field notes" page), credit included. Desktop
   // gives the panel that ratio so nothing is cropped; mobile shows the whole
   // image on the dark panel (no mobile Figma yet).
   const imageEl = (fit: "cover" | "contain") => (
-    <div className="relative h-full min-h-0 w-full overflow-hidden bg-[#1a1a1a]">
+    <div
+      className={`relative h-full min-h-0 w-full overflow-hidden bg-[#1a1a1a] ${dragClass}`}
+      {...dragProps}
+    >
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- static design asset
         <img
+          // A new element per image: the next one shows in place; only a
+          // short drag that springs back eases home.
+          key={src}
           src={src}
           alt={note.place}
+          draggable={false}
+          style={dragLeanStyle({ active: true, dragging, ms: 250, factor: 1 })}
           className={`h-full w-full object-center ${
             fit === "contain" ? "object-contain" : "object-cover"
           }`}

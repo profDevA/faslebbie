@@ -14,6 +14,7 @@ const TITLE_FIELDS: { name: keyof typeof BUILD_SECTION_TITLE_DEFAULTS; title: st
   { name: "howItWorks", title: "How it works" },
   { name: "outputVisuals", title: "Output visuals" },
   { name: "insights", title: "Insight grid" },
+  { name: "liveSite", title: "Live site" },
 ];
 
 // Singleton for the /build page: intro prose + the repeatable Build projects

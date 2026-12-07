@@ -62,15 +62,41 @@ function ArticleBlock({
   )
 }
 
+// Studio "Live site link" (Fas, Dec 6 QA: Leoney "clickable… take them to
+// leoneysupply.com"). The popup's last block, where Figma 2971:219110 has its
+// "Live CTA" (title + red underlined link; that "View the Concept" link went
+// with the concept overlay on Aug 26). Title = the other block titles, link =
+// body size in the accent red like the Publications link line. New tab.
+function LiveLinkBlock({ link }: { link: NonNullable<BuildProject['liveLink']> }) {
+  return (
+    <div className="flex flex-col gap-[15px] lg:gap-[18px]">
+      <p className="font-grotesk text-[19px] font-bold leading-[1.15] text-black lg:text-[22px]">
+        {link.title}
+      </p>
+      <a
+        href={link.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-cursor="hover"
+        className="w-fit break-all font-grotesk text-[17px] font-light leading-[1.6] text-accent underline decoration-from-font underline-offset-2 transition-opacity hover:opacity-80 lg:text-[19px]"
+      >
+        {link.label}
+      </a>
+    </div>
+  )
+}
+
 // Titles come from Studio (Build page → "Popup section titles"). A section
 // whose content is empty in Studio is left out with its title (Fas, Nov 20:
 // "I'm removing the sections but the title is still stuck").
 function CaseStudyArticle({
   detail,
   outputSrc,
+  liveLink,
 }: {
   detail: BuildCaseStudyDetail
   outputSrc?: string
+  liveLink?: BuildProject['liveLink']
 }) {
   const t = detail.titles
   const block = (title: string, body: string | undefined, italic?: boolean) =>
@@ -160,6 +186,8 @@ function CaseStudyArticle({
           </ul>
         </div>
       ) : null}
+
+      {liveLink ? <LiveLinkBlock link={liveLink} /> : null}
     </div>
   )
 }
@@ -292,7 +320,12 @@ function BuildProjectDetailBody({
             <CaseStudyArticle
               detail={project.caseStudyDetail}
               outputSrc={project.outputVisual}
+              liveLink={project.liveLink}
             />
+          ) : project.liveLink ? (
+            <div className="w-full bg-close px-4 py-8 lg:px-0 lg:py-12">
+              <LiveLinkBlock link={project.liveLink} />
+            </div>
           ) : null}
         </div>
       </div>

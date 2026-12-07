@@ -282,7 +282,7 @@ export const BUILD_PAGE_QUERY = defineQuery(`*[_type == "buildPage"][0]{
   intro,
   projects[]{
     id, title, hidden, tech, span, tint, lightArt, kicker, subtitle, blurb,
-    panelColor, panelImageFit,
+    panelColor, panelImageFit, liveUrl, liveLabel,
     caseStudyDetail{
       statusLabel, trigger, observation, hypothesis, value, experiment, statusBody,
       checklist[]{ done, text },
@@ -295,7 +295,7 @@ export const BUILD_PAGE_QUERY = defineQuery(`*[_type == "buildPage"][0]{
   },
   sectionTitles{
     trigger, observation, hypothesis, value, experiment, status, checklist,
-    whoFor, howItWorks, outputVisuals, insights
+    whoFor, howItWorks, outputVisuals, insights, liveSite
   },
   ${seoProj}
 }`);
