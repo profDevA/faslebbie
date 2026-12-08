@@ -29,8 +29,11 @@ function BookCoverThumb({ src, alt }: { src: string; alt: string }) {
 // index column is gone (Fas, Nov 16 evening: "remove all the numbers").
 // Phones: one column, year under the title (mobile Figma 2930:210803) — a long
 // status like "In Development" squeezed the title (mobile QA M17, Nov 23).
+// From 768 the row runs the full width, so the year ends where the row rule
+// ends as on desktop (was capped at 680: year at x 704, rule to 796 at 820,
+// D2 R13a; no tablet frame in Figma).
 const ROW_GRID =
-  "grid w-full max-w-[min(100%,680px)] grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 max-md:grid-cols-1 sm:gap-x-6 lg:max-w-none lg:grid-cols-[minmax(0,680px)_1fr] lg:gap-x-6";
+  "grid w-full max-w-[min(100%,680px)] grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 max-md:grid-cols-1 sm:gap-x-6 md:max-w-none lg:grid-cols-[minmax(0,680px)_1fr] lg:gap-x-6";
 
 function PublicationRow({ item }: { item: Publication }) {
   const tag = item.tag?.trim();

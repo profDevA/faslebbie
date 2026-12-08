@@ -207,13 +207,15 @@ export default function IntroVideoCard({ card }: { card: IntroCardData | null })
             </span>
           </button>
         )}
-        {/* ✕ on top of the thumbnail and the playing video. 36 px hit area. */}
+        {/* ✕ on top of the thumbnail and the playing video. 36 px hit area;
+            phones / tablets 44 × 44 via an invisible ::before reaching 8 px
+            left and down (up / right is the card's clipped edge; D2 R13e). */}
         <button
           type="button"
           aria-label="Close intro video"
           onClick={close}
           data-cursor="hover"
-          className="group/close absolute right-0.5 top-0.5 z-10 flex size-9 items-center justify-center focus-visible:outline-none"
+          className="group/close absolute right-0.5 top-0.5 z-10 flex size-9 items-center justify-center focus-visible:outline-none max-lg:before:absolute max-lg:before:-bottom-2 max-lg:before:-left-2 max-lg:before:right-0 max-lg:before:top-0"
         >
           <span className="flex items-center justify-center rounded-full bg-black/55 text-white transition-colors group-hover/close:bg-black/75 group-focus-visible/close:outline-2 group-focus-visible/close:outline-white max-lg:size-[22px] lg:size-[25px]">
             <CloseIcon />

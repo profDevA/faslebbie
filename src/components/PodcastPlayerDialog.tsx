@@ -12,6 +12,7 @@ import {
   type WheelEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import { keepScrollbarSpace } from "@/lib/scrollbarSpace";
 import { parseVideoEmbed } from "@/lib/blogEditorColors";
 import { episodeIsPlayable, type PodcastEpisode } from "@/lib/podcast";
 
@@ -470,6 +471,7 @@ export default function PodcastPlayerDialog({
 
   // Page scroll locked; Escape closes the topmost dialog (as PopupShell).
   useEffect(() => {
+    const releaseScrollbar = keepScrollbarSpace();
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
@@ -481,6 +483,7 @@ export default function PodcastPlayerDialog({
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prevOverflow;
+      releaseScrollbar();
       window.removeEventListener("keydown", onKey);
     };
   }, [onClose]);

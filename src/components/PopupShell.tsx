@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { keepScrollbarSpace } from "@/lib/scrollbarSpace";
 import PagerDots from "@/components/PagerDots";
 /**
  * The one popup shell for the whole site (Fas 07/30: "every popup should use
@@ -127,6 +128,7 @@ export default function PopupShell({
 
   useEffect(() => {
     if (!open) return;
+    const releaseScrollbar = keepScrollbarSpace();
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
@@ -140,6 +142,7 @@ export default function PopupShell({
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prevOverflow;
+      releaseScrollbar();
       window.removeEventListener("keydown", onKey);
     };
   }, [open, onClose]);

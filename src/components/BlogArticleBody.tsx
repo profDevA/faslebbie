@@ -373,8 +373,10 @@ export default function BlogArticleBody({
   value: PortableTextBlock[];
 }) {
   if (!value?.length) return null;
+  // 768–1023: the desktop 440 px text measure (488 = 440 + the 24 px sides);
+  // was the phone column, 372 px on an 820 screen (D2 R13b, no tablet frame).
   return (
-    <article className="reckless-prose mx-auto w-full max-w-[420px] px-6 py-12 lg:max-w-[440px] lg:px-0 lg:py-16">
+    <article className="reckless-prose mx-auto w-full max-w-[420px] px-6 py-12 md:max-w-[488px] lg:max-w-[440px] lg:px-0 lg:py-16">
       <PortableText value={value} components={blogComponents} />
     </article>
   );

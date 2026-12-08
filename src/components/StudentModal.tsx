@@ -42,7 +42,12 @@ function Slide({
             // Drag / swipe (QA X4): the showing image follows the pointer; the
             // next one shows in place on release (opacity swap, as the ‹ ›).
             style={dragLeanStyle({ active: i === index, dragging, ms: 250, factor: 1 })}
-            className={`absolute inset-0 h-full w-full object-cover ${
+            // Tablets (640–1023) show the whole photo (D2 R4, Dec 8: portrait
+            // photos were cut to ~35 % in the wide box), above the 48 px slider
+            // bar when there is one; phones / desktop cover.
+            className={`absolute inset-0 h-full w-full object-cover sm:max-lg:object-contain ${
+              srcs.length > 1 ? "sm:max-lg:pb-12" : ""
+            } ${
               i === index ? "opacity-100" : "pointer-events-none opacity-0"
             }`}
           />
@@ -150,7 +155,9 @@ function Carousel({
       </div>
 
       <div
-        className={`relative order-2 h-[min(52vh,440px)] min-h-[220px] shrink-0 overflow-hidden bg-[#e5eff1] max-lg:w-full lg:order-1 lg:h-auto lg:min-h-[480px] ${dragClass}`}
+        // Tablets: the box fills the popup under the text (the body's second
+        // row) instead of a fixed 440 px with an empty strip below it.
+        className={`relative order-2 h-[min(52vh,440px)] min-h-[220px] shrink-0 overflow-hidden bg-[#e5eff1] max-lg:w-full sm:max-lg:h-auto sm:max-lg:min-h-[min(52vh,440px)] lg:order-1 lg:h-auto lg:min-h-[480px] ${dragClass}`}
         {...dragProps}
       >
         <Slide project={project} index={slide} dragging={dragging} />
@@ -217,7 +224,7 @@ export default function StudentModal({
         { label: "Student Projects", href: "/teaching/student-projects" },
         { label: project.title },
       ]}
-      bodyClassName="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto max-lg:!px-0 lg:grid-cols-2 lg:overflow-hidden"
+      bodyClassName="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto max-lg:!px-0 sm:max-lg:grid-rows-[auto_1fr] lg:grid-cols-2 lg:overflow-hidden"
       footer={
         // "Previous Project / Next Project" on student projects only (Fas, Nov 29
         // call); every other popup keeps "Previous / Next".

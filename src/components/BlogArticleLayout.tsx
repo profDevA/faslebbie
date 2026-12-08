@@ -92,7 +92,7 @@ function ArticleFigure({ block }: { block: BlogBlock }) {
 
 function LegacyArticleBody({ blocks }: { blocks: BlogBlock[] }) {
   return (
-    <article className="mx-auto w-full max-w-[420px] px-6 py-12 [counter-reset:blog-oli] lg:max-w-[440px] lg:px-0 lg:py-16">
+    <article className="mx-auto w-full max-w-[420px] px-6 py-12 [counter-reset:blog-oli] md:max-w-[488px] lg:max-w-[440px] lg:px-0 lg:py-16">
       {blocks.map((b, i) => {
         if (b.kind === "h2")
           return (

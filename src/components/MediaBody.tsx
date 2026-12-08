@@ -294,16 +294,31 @@ function FeaturedCard({ panel }: { panel: FeaturedPanel }) {
   // panel's own bottom, as before. CSS only.
   // Studio "Show podcast page" (Nov 30): on = a link to the podcast page;
   // off = the button that opens the "Coming Soon" popup (onClick), as before.
+  // Desktop art (D2 R1, Dec 8; Israel's frame 1723:16083 — wordmark centred,
+  // title + blurb under it, bottom-left): the art is held to the same window
+  // box as the pinned text (under the nav → window bottom), so the wordmark
+  // sits above the text at every scroll position. Before, at the top of the
+  // page the art hung with the panel 188 px below the window while the text
+  // was pinned to the window bottom, so the text sat on the wordmark. Locked
+  // under the nav it looks as before. The art's wrapper reaches 188 px above
+  // the panel (the panel's resting top 270 − nav 82) and the art is
+  // sticky inside it; the panel clips what reaches above it. A featured talk
+  // (`contain`) is unchanged.
   const className = `group relative flex w-full flex-col gap-2.5 text-left max-lg:-mx-6 max-lg:mb-4 max-lg:w-[calc(100%+48px)] lg:justify-end lg:gap-0 ${FEATURED_PANEL_DESKTOP}${
-    panel.contain ? " lg:bg-[#1e1e1e]" : ""
+    panel.contain ? " lg:bg-[#1e1e1e]" : " lg:overflow-clip"
   }`;
   const content = (
     <>
       <div
-        className={`relative aspect-[390/550] w-full overflow-hidden sm:aspect-[834/815] lg:absolute lg:aspect-auto ${
+        className={`max-lg:contents lg:absolute lg:inset-x-0 lg:bottom-0 ${
+          panel.contain ? "lg:top-0" : "lg:top-[-188px]"
+        }`}
+      >
+      <div
+        className={`relative aspect-[390/550] w-full overflow-hidden sm:aspect-[834/815] lg:aspect-auto ${
           panel.contain
-            ? "bg-[#1e1e1e] lg:inset-x-0 lg:top-0 lg:h-[calc(100svh-460px)]"
-            : "bg-[#d9d9d9] lg:inset-0"
+            ? "bg-[#1e1e1e] lg:absolute lg:inset-x-0 lg:top-0 lg:h-[calc(100svh-460px)]"
+            : "bg-[#d9d9d9] lg:sticky lg:top-[82px] lg:h-[calc(100svh-82px)]"
         }`}
       >
         {panel.image ? (
@@ -317,6 +332,7 @@ function FeaturedCard({ panel }: { panel: FeaturedPanel }) {
             className={`${panel.contain ? "object-contain" : "object-cover"} transition-opacity group-hover:opacity-95`}
           />
         ) : null}
+      </div>
       </div>
       <div className="flex w-full flex-col gap-2 capitalize not-italic max-sm:absolute max-sm:inset-x-0 max-sm:top-[calc(65%+24px)] max-sm:mx-auto max-sm:w-[300px] max-sm:max-w-[calc(100%-48px)] max-sm:gap-4 max-sm:text-center sm:max-lg:absolute sm:max-lg:bottom-[52px] sm:max-lg:left-[45px] sm:max-lg:w-auto sm:max-lg:max-w-[min(560px,calc(100%-90px))] sm:max-lg:gap-[15px] lg:sticky lg:bottom-[54px] lg:mb-[54px] lg:ml-[37px] lg:mr-[27px] lg:w-auto lg:max-w-[min(32vw,460px)] lg:gap-[15px]">
         {/* Desktop: the title sits on the art, so it stays white on hover (the

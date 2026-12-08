@@ -63,8 +63,10 @@ export default function PagerDots({
   return (
     <div className={`items-center justify-center ${tone === "light" ? "text-white" : "text-[#1e1e1e]"} ${className || "flex"}`}>
       <div className="flex h-9 shrink-0 items-center rounded-full bg-current/10 px-2.5">
+        {/* Phones / tablets: the hit strip is 44 tall, 4 px above and below the
+            36 px pill (which keeps its size); dots stay centred (D2 R13e). */}
         <div
-          className="relative h-9 overflow-hidden"
+          className="relative h-9 overflow-hidden max-lg:h-11"
           style={{ width: viewportW }}
           role="tablist"
           aria-label="Pages"
@@ -153,7 +155,10 @@ export function SliderControls({
   className?: string;
 }) {
   if (count < 2) return null;
-  const arrow = (dir: 1 | -1) => <SlideArrow dir={dir} onClick={dir === 1 ? onNext : onPrev} />;
+  // `relative` anchors the arrow's 44 px phone hit area (see SlideArrow).
+  const arrow = (dir: 1 | -1) => (
+    <SlideArrow dir={dir} onClick={dir === 1 ? onNext : onPrev} className="relative" />
+  );
   return (
     <div
       className={`flex w-fit items-center gap-2.5 ${tone === "light" ? "text-white" : "text-[#1e1e1e]"} ${className}`}
@@ -182,7 +187,11 @@ export function SlideArrow({
       aria-label={dir === 1 ? "Next slide" : "Previous slide"}
       data-cursor="hover"
       onClick={onClick}
-      className={`flex size-9 shrink-0 items-center justify-center rounded-full bg-current/10 transition-opacity hover:opacity-70 ${className}`}
+      // Phones / tablets: an invisible ::before 4 px past each edge makes the
+      // tap area 44 × 44 around the 36 px circle (D2 R13e). Needs a positioned
+      // button: SliderControls passes `relative`, the field-note arrows are
+      // `absolute`.
+      className={`flex size-9 shrink-0 items-center justify-center rounded-full bg-current/10 transition-opacity hover:opacity-70 max-lg:before:absolute max-lg:before:-inset-1 ${className}`}
     >
       <svg viewBox="0 0 10.5 10.5" className={`size-3.5 ${dir === 1 ? "" : "-scale-x-100"}`} aria-hidden>
         <path

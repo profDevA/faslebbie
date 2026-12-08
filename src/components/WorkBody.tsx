@@ -623,7 +623,9 @@ export default function WorkBody({
             />
           )}
           {appliedFilter !== "All" && !filterOpen && (
-            <div className="relative z-10 flex items-center gap-[10px] px-2 pt-[55px] lg:px-6 lg:pt-1">
+            // Phones / tablets: 24 px in, like the logo and the other pages
+            // (was 8; D2 R13d, no Figma for the filtered state on phones).
+            <div className="relative z-10 flex items-center gap-[10px] px-6 pt-[55px] lg:pt-1">
               <span className="font-grotesk text-[20px] tracking-[0.5px] text-black/50 lg:text-[24px]">
                 {appliedFilter}
                 <span className="ml-6 tabular-nums">{counts[appliedFilter]}</span>

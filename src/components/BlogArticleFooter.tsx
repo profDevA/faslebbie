@@ -65,8 +65,10 @@ function ShareIcon({ platform }: { platform: "linkedin" | "x" | "threads" }) {
 }
 
 // Live faslebbie.com blog footer — beige default, black fill + white icon/text on hover.
+// Phones / tablets: an invisible ::before 6.5 px above and below makes each
+// button 44 tall to the finger (31 drawn; D2 R13e).
 const shareBtn =
-  "group flex h-[31px] min-w-[33px] shrink-0 items-center justify-center border border-black bg-[#e3e3db] px-[14px] py-[8px] text-black transition-colors duration-150 hover:bg-black hover:text-white";
+  "group relative max-lg:before:absolute max-lg:before:inset-x-0 max-lg:before:-inset-y-[6.5px] flex h-[31px] min-w-[33px] shrink-0 items-center justify-center border border-black bg-[#e3e3db] px-[14px] py-[8px] text-black transition-colors duration-150 hover:bg-black hover:text-white";
 
 /** Figma 16:1581 — avatar, date · author, boxed share row. */
 export default function BlogArticleFooter({

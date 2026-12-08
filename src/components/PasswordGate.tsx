@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { verifyAccessPassword, type AccessScope } from "@/lib/access";
+import { keepScrollbarSpace } from "@/lib/scrollbarSpace";
 
 /**
  * Soft password popup (Fas 08/09 / live faslebbie.com). Shared by protected
@@ -36,6 +37,7 @@ export default function PasswordGate({
     setError(null);
     setBusy(false);
     const t = window.setTimeout(() => inputRef.current?.focus(), 40);
+    const releaseScrollbar = keepScrollbarSpace();
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
@@ -45,6 +47,7 @@ export default function PasswordGate({
     return () => {
       window.clearTimeout(t);
       document.body.style.overflow = prev;
+      releaseScrollbar();
       window.removeEventListener("keydown", onKey);
     };
   }, [open, onClose]);
@@ -79,12 +82,14 @@ export default function PasswordGate({
         className="absolute inset-0 cursor-pointer bg-[rgba(226,226,218,0.82)]"
       />
       <div className="relative w-full max-w-[440px] bg-close px-7 py-8 sm:px-10 sm:py-10">
+        {/* Phones / tablets: padding + equal negative margin grow the tap area
+            from 18 × 22 to 44 × 44 without moving the glyph (D2 R10). */}
         <button
           type="button"
           aria-label="Close"
           onClick={onClose}
           data-cursor="hover"
-          className="absolute right-4 top-4 text-[22px] leading-none text-black transition-opacity hover:opacity-60"
+          className="absolute right-4 top-4 text-[22px] leading-none text-black transition-opacity hover:opacity-60 max-lg:-mx-[13px] max-lg:-my-[11px] max-lg:px-[13px] max-lg:py-[11px]"
         >
           ✕
         </button>

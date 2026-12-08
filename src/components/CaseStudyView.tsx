@@ -21,6 +21,7 @@ import { PhonePairSlider } from '@/components/caseStudyView/PhonePairSlider'
 import PopupShell, { PopupDots, PopupPagerButton } from '@/components/PopupShell'
 import { CardSlider } from '@/components/caseStudyView/CardSlider'
 import { DRAG_X, dragLeanStyle, useDragSlide } from '@/hooks/useDragSlide'
+import { keepScrollbarSpace } from '@/lib/scrollbarSpace'
 import { CaseStudyProse, withoutBlankProse } from '@/components/caseStudyView/Prose'
 import {
   bandStyle,
@@ -6202,10 +6203,12 @@ function ArtifactLightbox({
         scrollContainer?.removeEventListener('touchmove', block)
       }
     }
+    const releaseScrollbar = keepScrollbarSpace()
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
       document.body.style.overflow = prev
+      releaseScrollbar()
     }
   }, [scrollContainer, pageInternal])
 
@@ -6286,7 +6289,11 @@ function ArtifactLightbox({
           // the padding grows the button, the equal negative margin keeps the
           // glyph's corner exactly where it was. ✕ at 22px like PopupShell and
           // the other popups (Xian, Nov 24; was × at 22 / 24px).
-          className="absolute right-5 top-5 z-10 -mx-[14px] -my-[11px] px-[14px] py-[11px] text-[22px] leading-none text-black transition-opacity hover:opacity-60 sm:right-8 sm:top-6"
+          // White tile behind it (D2 R8, Dec 8): the black ✕ sat on the image
+          // and vanished on dark slides (Circle's #222 Research slides); now
+          // black on white like the popup header's ✕, on any image. Same box,
+          // so the glyph stays where it was; hover fades the glyph only.
+          className="absolute right-5 top-5 z-10 -mx-[14px] -my-[11px] bg-white px-[14px] py-[11px] text-[22px] leading-none text-black transition-colors hover:text-black/60 sm:right-8 sm:top-6"
         >
           ✕
         </button>

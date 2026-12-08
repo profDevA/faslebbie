@@ -85,7 +85,9 @@ export default async function BlogPostPage({
   return (
     <>
       <Nav dark />
-      <main className="flex min-h-0 flex-1 flex-col bg-close max-lg:overflow-visible max-lg:[--blog-cover-peek:24svh] max-lg:[--blog-mobile-chrome:7rem] lg:max-h-[calc(100dvh-82px)] lg:overflow-hidden">
+      {/* 83 = the dark nav's 82 px bar + its 1 px bottom border; with 82 the
+          page was 1 px taller than the window (second scrollbar, D2 R9). */}
+      <main className="flex min-h-0 flex-1 flex-col bg-close max-lg:overflow-visible max-lg:[--blog-cover-peek:24svh] max-lg:[--blog-mobile-chrome:7rem] lg:max-h-[calc(100dvh-83px)] lg:overflow-hidden">
         <div className="flex h-14 shrink-0 items-center border-b border-black/15 bg-white px-6 sm:h-16 sm:px-8">
           <Link
             href="/blogs"

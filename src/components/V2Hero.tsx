@@ -180,10 +180,14 @@ export default function V2Hero({ content }: { content?: HomeContentData }) {
         <div
           className={`mx-auto w-full ${SITE_MAX_W} ${LISTING_INSET_X} translate-y-[20vh]`}
         >
-          <span className="block whitespace-nowrap text-[clamp(40px,13vw,250px)] lg:text-[216px]">
+          {/* Desktop 216 px; below ~1207 px the name scales with the window so
+              "Fas Lebbie" (4.89 em wide) fits inside the 48 / 80 px insets — at
+              1024 it was 1056 px in an 896 px box, cut at "Lebbi" (D2 R2,
+              Dec 8). 148 = the insets + 20 px for a scrollbar; 4.9 ≥ 4.89. */}
+          <span className="block whitespace-nowrap text-[clamp(40px,13vw,250px)] lg:text-[length:min(216px,calc((100vw_-_148px)_/_4.9))]">
             {brand.logoName}
           </span>
-          <span className="mt-[0.34em] block text-right text-[clamp(40px,13vw,250px)] lg:text-[216px]">
+          <span className="mt-[0.34em] block text-right text-[clamp(40px,13vw,250px)] lg:text-[length:min(216px,calc((100vw_-_148px)_/_4.9))]">
             {brand.logoSuffix}
           </span>
         </div>

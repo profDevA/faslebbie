@@ -107,7 +107,9 @@ function ParadigmsView({ c }: { c: ParadigmsContent }) {
         alt={c.label}
         className="mx-auto w-[232px] lg:sticky lg:top-0 lg:mx-0 lg:w-[207px]"
       />
-      <div>
+      {/* Text column capped at its 1440 width (1018) so lines stop growing on
+          wider screens (~200 characters a line at 1920, D2 R11). */}
+      <div className="lg:max-w-[1018px]">
           <p className="font-grotesk text-[20px] font-medium text-black lg:text-[24px]">
             {c.label}
           </p>
@@ -130,7 +132,9 @@ function PrinciplesView({ c }: { c: PrinciplesContent }) {
         alt={c.label}
         className="mx-auto w-[232px] lg:sticky lg:top-0 lg:mx-0 lg:w-[207px]"
       />
-      <div>
+      {/* Text column capped at its 1440 width (1018) so lines stop growing on
+          wider screens (~200 characters a line at 1920, D2 R11). */}
+      <div className="lg:max-w-[1018px]">
           <p className="font-grotesk text-[20px] font-medium text-black lg:text-[24px]">
             {c.label}
           </p>

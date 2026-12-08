@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { keepScrollbarSpace } from "@/lib/scrollbarSpace";
 import { useSite } from "@/components/SiteProvider";
 import ContactForm from "./ContactForm";
 
@@ -20,6 +21,7 @@ export default function ContactDrawer({
   useEffect(() => {
     if (!open) return;
     bodyRef.current?.scrollTo(0, 0);
+    const releaseScrollbar = keepScrollbarSpace();
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -27,6 +29,7 @@ export default function ContactDrawer({
     document.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = "";
+      releaseScrollbar();
       document.removeEventListener("keydown", onKey);
     };
   }, [open, onClose]);
