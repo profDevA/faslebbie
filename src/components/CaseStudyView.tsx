@@ -2848,9 +2848,13 @@ function DesktopMotionOldVsNew({
       ) : null}
       {/* Phones / tablet: one pair at a time, paged with the shared slider
           controls (Israel's END DESIGN phone frame 42:31047, Nov 27 audit B
-          #8; was all pairs stacked, 2816 px at 375). Dec 1. */}
+          #8; was all pairs stacked, 2816 px at 375). Dec 1.
+          Tablets 640–1023 (D2 R7, Dec 8; no tablet frame): the whole block
+          (labels, screens, arrows / dots, caption) is held to the screens'
+          353 px and centred, so the controls and caption line up with the
+          pair instead of the band's gutters. Phones (< 353 + gutters) as before. */}
       <PhonePairSlider
-        className="lg:hidden"
+        className="lg:hidden sm:max-lg:mx-auto sm:max-lg:max-w-[353px]"
         tone={lightText ? 'light' : 'dark'}
         items={rows.map((row, i) => {
           const [oldSlide, newSlide] = row.slides ?? []

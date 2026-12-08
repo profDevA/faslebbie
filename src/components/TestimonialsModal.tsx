@@ -9,6 +9,12 @@ import type { Testimonial } from "@/lib/content";
  * Mobile: grey profile (fixed block) + dark quote panel **fills to footer**
  * (no cream gap on short quotes). Long quotes scroll **inside** the dark panel.
  * Desktop: 2729:19758 two-column split.
+ * Tablets 640–1023 (D2 R6, Dec 8; no tablet frame): the card is as tall as
+ * its content and centred, not the full-height inset card (a short quote left
+ * ~570 px of empty black at 820). The quote panel takes the height of the
+ * longest quote (invisible copies stacked in one cell), so the card doesn't
+ * resize or move while paging; only the shown quote scrolls, when the window
+ * is too short. Phones and desktop unchanged.
  */
 export default function TestimonialsModal({
   testimonials,
@@ -69,6 +75,7 @@ export default function TestimonialsModal({
       onClose={onClose}
       label="Testimonials"
       overlayProps={{ "data-about-panel": "" }}
+      cardClassName="bg-close sm:max-lg:bottom-auto sm:max-lg:top-1/2 sm:max-lg:max-h-[calc(100%-40px)] sm:max-lg:-translate-y-1/2"
       crumbs={[
         { label: section, href: "/about" },
         { label: "Testimonials" },
@@ -123,7 +130,16 @@ export default function TestimonialsModal({
           </div>
         </div>
       </div>
-      <div className="relative flex min-h-0 flex-1 flex-col bg-[#1a1a1a] lg:min-h-0">
+      <div className="relative flex min-h-0 flex-1 flex-col bg-[#1a1a1a] sm:max-lg:overflow-hidden lg:min-h-0">
+        {/* Tablets: sizes the panel to the longest quote (same padding and
+            type as the scroller below); never shown. */}
+        <div aria-hidden className="invisible hidden px-6 py-8 sm:max-lg:grid">
+          {testimonials.map((q, k) => (
+            <p key={k} className="w-full text-left text-[16px] font-normal leading-[1.6] [grid-area:1/1]">
+              “{q.quote}”
+            </p>
+          ))}
+        </div>
         <div
           aria-hidden
           className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 h-16 transition-opacity duration-200 lg:hidden ${
@@ -133,7 +149,7 @@ export default function TestimonialsModal({
         />
         <div
           ref={quoteRef}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-6 py-8 [-webkit-overflow-scrolling:touch] lg:flex lg:flex-col lg:justify-center lg:px-14 lg:py-10"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-6 py-8 [-webkit-overflow-scrolling:touch] sm:max-lg:absolute sm:max-lg:inset-0 lg:flex lg:flex-col lg:justify-center lg:px-14 lg:py-10"
         >
           <p className="w-full text-left text-[16px] font-normal leading-[1.6] text-[#e0e0d7] lg:mx-auto lg:max-w-[540px] lg:text-center lg:text-[18px] lg:leading-[1.6]">
             “{t.quote}”

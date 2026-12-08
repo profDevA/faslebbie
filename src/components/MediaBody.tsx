@@ -110,13 +110,15 @@ function TalkCard({
   /** Past MEDIA_TALKS_SHOWN while See More is closed (phones / tablets only). */
   hiddenOnPhones?: boolean;
 }) {
-  const className = `group flex w-full max-w-[190px] flex-col text-left lg:max-w-none ${
+  const className = `group flex w-full max-w-[190px] flex-col text-left sm:max-lg:max-w-none lg:max-w-none ${
     hiddenOnPhones ? "max-lg:hidden" : ""
   }`;
   const content = (
     <>
-      {/* Desktop: the Figma 333 × 260 box, scaled to the grid column. */}
-      <div className="relative flex aspect-[190/191] w-full items-center justify-center overflow-hidden bg-white lg:aspect-[333/260]">
+      {/* Desktop: the Figma 333 × 260 box, scaled to the grid column.
+          Tablets (D2 R5, Dec 8; Israel's tablet frame 1882:25863): the same
+          333 × 260 box (377 × 294 there), filling the column. */}
+      <div className="relative flex aspect-[190/191] w-full items-center justify-center overflow-hidden bg-white sm:max-lg:aspect-[333/260] lg:aspect-[333/260]">
         {card.thumb ? (
           <Image
             src={card.thumb}
@@ -152,6 +154,9 @@ function TalkCard({
 /**
  * Phones / tablets (< 1024): Figma 3330:17914 — two independent columns
  * (round-robin), not a row-aligned grid; unchanged.
+ * Tablets 640–1023 (D2 R5, Dec 8; Israel's Media tablet 1882:25863, 834
+ * wide): the two columns fill the band — cards no longer capped at 190 px,
+ * 30 px sides (page 24 + 6), 32 px between columns, 37 px between rows.
  * Desktop (Figma 1392:16974, Nov 24 evening; 2 per row — Xian): the column
  * wrappers turn into `display: contents` and the cards become one row-aligned
  * grid of 2, kept in the Studio order by each card's `order`. Gaps are the
@@ -168,11 +173,11 @@ function TalkGrid({
   const columns = splitTalkColumns(cards, 2);
 
   return (
-    <div className="flex w-full items-start justify-center gap-2.5 lg:grid lg:grid-cols-2 lg:gap-x-[min(1.875vw,27px)] lg:gap-y-[min(2.29vw,33px)]">
+    <div className="flex w-full items-start justify-center gap-2.5 sm:max-lg:gap-8 sm:max-lg:px-1.5 lg:grid lg:grid-cols-2 lg:gap-x-[min(1.875vw,27px)] lg:gap-y-[min(2.29vw,33px)]">
       {columns.map((col, colIndex) => (
         <div
           key={colIndex}
-          className={`flex min-w-0 flex-1 flex-col gap-[18px] lg:contents ${
+          className={`flex min-w-0 flex-1 flex-col gap-[18px] sm:max-lg:gap-[37px] lg:contents ${
             colIndex === 0 ? "items-end" : "items-start"
           }`}
         >
