@@ -27,6 +27,7 @@ values from the team:
 | `NEXT_PUBLIC_SANITY_PROJECT_ID`, `NEXT_PUBLIC_SANITY_DATASET`, `NEXT_PUBLIC_SANITY_API_VERSION` | Sanity project (public) |
 | `SANITY_API_READ_TOKEN` | Server-side reads — the dataset is private |
 | `RESEND_API_KEY`, `CONTACT_TO_EMAIL`, `CONTACT_FROM_EMAIL` | Contact form (`/api/contact`) |
+| `ACCESS_COOKIE_SECRET` | Signs the unlock cookies for locked files (About CV / Resume, Teaching statements: `/api/access` → `/api/file/...`). Any long random string, e.g. `openssl rand -hex 32`; set it on EC2 **and** Vercel. Missing = locked files answer 500 (the rest of the site works). Changing it signs everyone out of the files. |
 | `NEXT_PUBLIC_SITE_URL` (optional) | Canonical / OG base URL; defaults to `https://faslebbie.com` |
 
 ## Layout

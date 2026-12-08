@@ -28,6 +28,7 @@ import type { AboutToken, Testimonial } from '@/lib/content'
 import { aboutLogos } from '@/lib/content'
 import { hiResUrl } from '@/sanity/image'
 import { textAfterExpandedKey } from '@/lib/aboutExpansionNormalize'
+import { FILE_ROUTE_BASE } from '@/lib/protectedFiles'
 
 const POPUP_KEY_CLASS = `box-decoration-clone ${POPUP_LINK}`
 
@@ -667,7 +668,10 @@ export function AboutFooterLink({
 
 /**
  * Opens a locked link once the password dialog passes (About CV / Resume;
- * Teaching statements, Fas QA Dec 6 N2).
+ * Teaching statements, Fas QA Dec 6 N2). D3 (Dec 7): locked items link to
+ * /api/file/..., which checks the HttpOnly unlock cookie /api/access just set
+ * — opened in the SAME tab, because iPhone Safari blocks a new tab opened
+ * after the password round-trip (no longer a direct tap). Back returns here.
  */
 export function openProtectedHref(href: string) {
   let resolved = href.trim()
@@ -677,13 +681,35 @@ export function openProtectedHref(href: string) {
   ) {
     resolved = `mailto:${resolved}`
   }
-  const sameTab =
-    resolved.startsWith('mailto:') || resolved.startsWith('tel:')
-  if (sameTab) {
-    window.location.href = resolved
+  window.location.assign(resolved)
+}
+
+/**
+ * Click on a locked pill (D3, Dec 7). File-route items first ask the route
+ * whether this browser's unlock cookie still works (`?check=1`): yes → open
+ * now (same tab); no → always show the password dialog, even when this tab's
+ * sessionStorage flag says unlocked (cookie expired after 12 h, unlocked
+ * before the deploy, or no password set). Anything else (an error page, no
+ * network) opens the address and lets the route answer. Other links keep the
+ * usual flag check. `ask(force)` = the page's `requestAccess(…, force)`.
+ */
+export async function openLockedFile(
+  href: string,
+  ask: (force: boolean) => void,
+) {
+  if (!href.startsWith(`${FILE_ROUTE_BASE}/`)) {
+    ask(false)
     return
   }
-  window.open(resolved, '_blank', 'noopener,noreferrer')
+  let status = 0
+  try {
+    const res = await fetch(`${href}?check=1`, { cache: 'no-store' })
+    status = res.status
+  } catch {
+    /* network — let the route answer */
+  }
+  if (status === 401) ask(true)
+  else openProtectedHref(href)
 }
 
 /** Locked pill (About CV / Resume; Teaching statements, Fas QA Dec 6 N2). */
@@ -914,9 +940,12 @@ export default function AboutContent({
               <AboutFooterButton
                 key={link.label}
                 onClick={() =>
-                  requestAccess(
-                    () => openProtectedHref(link.href),
-                    link.access,
+                  void openLockedFile(link.href, force =>
+                    requestAccess(
+                      () => openProtectedHref(link.href),
+                      link.access,
+                      force,
+                    ),
                   )
                 }
               >

@@ -6,6 +6,17 @@ import {
   STUDY_ACCESS_PASSWORD_QUERY,
   TEACHING_MATERIAL_PASSWORD_QUERY,
 } from "@/sanity/queries";
+import {
+  clientIp,
+  recordWrongAttempt,
+  retryAfterSeconds,
+} from "@/lib/accessRateLimit";
+import {
+  fileCookieName,
+  fileCookieOptions,
+  signFileCookie,
+  type FileScope,
+} from "@/lib/fileAccess";
 
 /**
  * Soft access gate (Fas 08/09). Checks the visitor's password against
@@ -17,8 +28,22 @@ import {
  * its own (Studio → Teaching Page → the item → "Own password", Fas QA Dec 6
  * N2), against that one only. Passwords never ship in page props — only this
  * server route reads them.
+ *
+ * D3 (Dec 7): a correct password also sets the HttpOnly unlock cookie the
+ * file route checks (`site`, `cv`, `resume` or `teaching-<key>`, see
+ * `src/lib/fileAccess.ts`); a study's own password sets none (no files).
+ * Wrong passwords are limited per IP (`src/lib/accessRateLimit.ts`).
  */
 export async function POST(req: Request) {
+  const ip = clientIp(req);
+  const wait = retryAfterSeconds(ip);
+  if (wait > 0) {
+    return NextResponse.json(
+      { ok: false, error: "Too many attempts. Please try again in a few minutes." },
+      { status: 429, headers: { "Retry-After": String(wait) } },
+    );
+  }
+
   let body: { password?: string; slug?: string; link?: string; material?: string };
   try {
     body = await req.json();
@@ -28,14 +53,14 @@ export async function POST(req: Request) {
 
   let expected = "";
   let scope: "study" | "link" | "material" | "site" = "site";
+  const link = body.link === "cv" || body.link === "resume" ? body.link : null;
+  const material =
+    typeof body.material === "string" && /^[\w-]{1,64}$/.test(body.material)
+      ? body.material
+      : null;
   try {
     const opts = { next: { revalidate: 30, tags: ["siteSettings"] } };
     const slug = typeof body.slug === "string" ? body.slug.trim() : "";
-    const link = body.link === "cv" || body.link === "resume" ? body.link : null;
-    const material =
-      typeof body.material === "string" && /^[\w-]{1,64}$/.test(body.material)
-        ? body.material
-        : null;
     const [site, study, about, teaching] = await Promise.all([
       client.fetch<{ accessPassword?: string | null }>(ACCESS_PASSWORD_QUERY, {}, opts),
       slug
@@ -84,15 +109,39 @@ export async function POST(req: Request) {
     );
   }
 
-  // No password configured — don't block (Fas still wiring Studio).
   if (!expected) {
+    // A locked file (CV / Resume / Teaching item) with no password at all —
+    // no own password and an empty Site Settings Access password — stays
+    // locked (D3, Dec 7: safer than serving it to everyone). The file route
+    // refuses it too, so the dialog says so instead of pretending it opened.
+    if (link || material) {
+      return NextResponse.json(
+        { ok: false, error: "This file isn't available right now." },
+        { status: 403 },
+      );
+    }
+    // No password configured — don't block case studies (Fas still wiring Studio).
     return NextResponse.json({ ok: true, configured: false, scope });
   }
 
   if ((body.password ?? "").trim() === expected) {
-    return NextResponse.json({ ok: true, configured: true, scope });
+    const res = NextResponse.json({ ok: true, configured: true, scope });
+    const fileScope: FileScope | null =
+      scope === "link" && link
+        ? link
+        : scope === "material" && material
+          ? `teaching-${material}`
+          : scope === "site"
+            ? "site"
+            : null;
+    const value = fileScope ? signFileCookie(fileScope, expected) : null;
+    if (fileScope && value) {
+      res.cookies.set(fileCookieName(fileScope), value, fileCookieOptions());
+    }
+    return res;
   }
 
+  recordWrongAttempt(ip);
   return NextResponse.json(
     { ok: false, error: "Incorrect password." },
     { status: 401 },

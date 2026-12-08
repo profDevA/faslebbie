@@ -503,9 +503,8 @@ function HeroBlock({
   // landscape desktop hero (Census QA #5, Nov 25). Picked from the image's own
   // size since Nov 26, so a duplicated study needs no code (src/lib/mobileHeroLayout.ts).
   const { fullFrame, topCrop } = mobileHeroLayout(p.slug, s.imageMobile)
-  // Israel's Nov 2 hero exports carry their own gradient; the site wash on top
-  // reads as "too much" (Studio: "Images already include the dark gradient").
-  const siteWash = !s.imageHasGradient
+  // No site wash over the hero art: designers bake any gradient into the
+  // desktop + mobile exports themselves (Israel, Dec 7 team call).
   const mobileArt = s.imageMobile?.trim() || s.image
   const mobileTagline = s.caption ?? p.tagline
   // Full-page mobile hero — Figma 3928:28893 / 4173:68708 (MV_Hero collage + overlay copy).
@@ -526,12 +525,6 @@ function HeroBlock({
               : `block h-auto max-h-[min(78vh,820px)] w-full object-cover ${mobileObjectPos}`
           }
         />
-        {siteWash && (
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[162px] bg-[linear-gradient(178.5deg,rgba(23,23,23,0)_17.94%,#171717_63.75%)]"
-            aria-hidden
-          />
-        )}
         <div className="absolute inset-x-0 bottom-0 flex flex-col gap-4 pb-[38px] pl-[21px] pr-5 text-white">
           <p className="text-[16px] font-bold leading-[1.2] tracking-normal">
             {title}
@@ -551,14 +544,6 @@ function HeroBlock({
           {...sanityUrlImageSize(s.image)}
           className="block h-auto w-full"
         />
-        {/* Figma 4556:37569 — same 178.5deg → #171717 wash as mobile, taller on
-            desktop so the caption sits in the dark half of the 876px hero. */}
-        {siteWash && (
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[45%] bg-[linear-gradient(178.5deg,rgba(23,23,23,0)_17.94%,#171717_63.75%)]"
-            aria-hidden
-          />
-        )}
         {/* Figma 261:46373 / 25:23624: caption at x 30 @1440, no padding
             (was left 30 + 10 padding = 40). bottom-8 = the lg rule in
             globals.css, also needed on iPad portrait (fullFrame heroes). */}

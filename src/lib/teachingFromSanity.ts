@@ -8,6 +8,7 @@ import type {
 } from "@/lib/teaching";
 import { hiResUrl } from "@/sanity/image";
 import type { AccessScope } from "@/lib/access";
+import { teachingFileHref } from "@/lib/protectedFiles";
 
 /** A Teaching statement / material pill (Studio → Teaching Page). */
 export interface TeachingMaterial {
@@ -79,9 +80,16 @@ export function teachingFromSanity(
   const materials: TeachingMaterial[] = (data.materials ?? [])
     .map((m) => {
       const locked = Boolean(m.passwordProtected);
+      // D3 (Dec 7): a locked item links to the file route, which checks the
+      // unlock cookie; its real address (PDF or link) stays on the server.
+      const href = locked
+        ? (m.hasPdf || m.href?.trim()) && m._key
+          ? teachingFileHref(m._key)
+          : ""
+        : (m.pdfUrl || m.href || "").trim();
       return {
         label: m.label?.trim() ?? "",
-        href: (m.pdfUrl || m.href || "").trim(),
+        href,
         passwordProtected: locked,
         access:
           locked && m._key

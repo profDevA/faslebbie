@@ -14,6 +14,7 @@ import type { TeachSection, TeachToken } from "@/lib/teaching";
 import {
   AboutFooterButton,
   AboutFooterLink,
+  openLockedFile,
   openProtectedHref,
 } from "@/components/AboutContent";
 import PasswordGate from "@/components/PasswordGate";
@@ -224,7 +225,13 @@ export default function TeachingContent({
                 <AboutFooterButton
                   key={m.label}
                   onClick={() =>
-                    requestAccess(() => openProtectedHref(m.href), m.access)
+                    void openLockedFile(m.href, (force) =>
+                      requestAccess(
+                        () => openProtectedHref(m.href),
+                        m.access,
+                        force,
+                      ),
+                    )
                   }
                 >
                   {m.label}

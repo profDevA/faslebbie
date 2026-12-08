@@ -135,7 +135,6 @@ export type Section =
       _type: "heroSection";
       image?: string;
       imageMobile?: string;
-      imageHasGradient?: boolean;
       caption?: string;
       headingOverride?: string;
     })
@@ -567,7 +566,10 @@ export interface SanityTeachingPage {
     _key?: string;
     label?: string;
     href?: string;
-    pdfUrl?: string;
+    /** CDN URL of the uploaded PDF — unlocked items only (D3, Dec 7). */
+    pdfUrl?: string | null;
+    /** A PDF is uploaded (locked items get /api/file/teaching/<_key>). */
+    hasPdf?: boolean | null;
     /** Locked behind the password dialog (Fas QA Dec 6 N2). */
     passwordProtected?: boolean | null;
     /** The item's own password is set (the value stays server-side). */
@@ -657,12 +659,16 @@ export interface SanityAboutExpansion {
 }
 
 export interface SanityAboutLink {
+  _key?: string;
   label?: string;
   href?: string;
-  /** CDN URL when a PDF was uploaded on the About link (CV / Resume). */
+  /** CDN URL of the uploaded PDF — only when "Password protected" is
+   *  explicitly off (D3, Dec 7); locked links go through /api/file/about/…. */
   pdfUrl?: string | null;
+  /** A PDF is uploaded on this link. */
+  hasPdf?: boolean | null;
   /** When true, About opens the access password gate before the link. */
-  passwordProtected?: boolean;
+  passwordProtected?: boolean | null;
 }
 
 export interface SanityAboutPage {

@@ -16,7 +16,6 @@ const sectionsProj = `sections[]{
   _type == "heroSection" => {
     "image": image${img},
     "imageMobile": imageMobile${img},
-    imageHasGradient,
     caption,
     headingOverride
   },
@@ -178,15 +177,15 @@ const seoProj = `seo{
   "ogImageHeight": ogImage.asset->metadata.dimensions.height
 }`;
 
-// All studies with full section content, ordered — powers the /work grid + the
-// in-page popup (which needs each study's full body ready without a round-trip).
+// All studies with full section content, ordered — powers the case-study pages
+// (findStudy: the study + its neighbours). /work uses STUDY_CARDS_QUERY (Dec 7).
 export const ALL_STUDIES_QUERY = defineQuery(`*[_type == "caseStudy" && !(_id in path("drafts.**"))] | order(orderRank asc){
   ${cardProj},
   ${seoProj},
   ${sectionsProj}
 }`);
 
-// Lightweight card list (grid only / neighbours).
+// Lightweight card list — the /work wall + .txt links (getStudyCards).
 export const STUDY_CARDS_QUERY = defineQuery(`*[_type == "caseStudy" && !(_id in path("drafts.**"))] | order(orderRank asc){
   ${cardProj}
 }`);
@@ -258,10 +257,14 @@ export const RESEARCH_PAGE_QUERY = defineQuery(`*[_type == "researchPage"][0]{
   ${seoProj}
 }`);
 
+// D3 (Dec 7): `pdfUrl` only for unlocked items — a locked item's file address
+// stays on the server; the page links to /api/file/teaching/<_key> instead.
 export const TEACHING_PAGE_QUERY = defineQuery(`*[_type == "teachingPage"][0]{
   intro,
   materials[]{
-    _key, label, href, passwordProtected, "pdfUrl": pdf.asset->url,
+    _key, label, href, passwordProtected,
+    "pdfUrl": select(passwordProtected != true => pdf.asset->url),
+    "hasPdf": defined(pdf.asset),
     "hasOwnPassword": passwordProtected == true && defined(password) && password != ""
   },
   sections[]{ kicker, body, actionKind, actionText },
@@ -325,6 +328,9 @@ const aboutProseProj = `{
   }
 }`;
 
+// D3 (Dec 7): links[].pdfUrl only when "Password protected" is explicitly off;
+// a locked link (or an unset one, which CV / Resume treat as locked) links to
+// /api/file/about/... instead (lib/aboutFromSanity).
 export const ABOUT_PAGE_QUERY = defineQuery(`*[_type == "aboutPage"][0]{
   headline,
   "intro": intro[]${aboutProseProj},
@@ -333,7 +339,11 @@ export const ABOUT_PAGE_QUERY = defineQuery(`*[_type == "aboutPage"][0]{
     keyword,
     "body": body[]${aboutProseProj}
   },
-  links[]{ label, href, passwordProtected, "pdfUrl": pdf.asset->url },
+  links[]{
+    _key, label, href, passwordProtected,
+    "pdfUrl": select(passwordProtected == false => pdf.asset->url),
+    "hasPdf": defined(pdf.asset)
+  },
   "cvHasOwnPassword": defined(cvPassword) && cvPassword != "",
   "resumeHasOwnPassword": defined(resumePassword) && resumePassword != "",
   ${seoProj}
@@ -358,6 +368,23 @@ export const ABOUT_LINK_PASSWORDS_QUERY = defineQuery(
 // set (Studio → Teaching Page → "Teaching statement & materials", N2 Dec 6).
 export const TEACHING_MATERIAL_PASSWORD_QUERY = defineQuery(
   `*[_type == "teachingPage" && !(_id in path("drafts.**"))][0].materials[_key == $key][0]{ passwordProtected, password }`,
+);
+
+// Server-only (/api/file) — everything the file route needs for an About
+// link: where the file is and which password opens it.
+export const ABOUT_FILE_QUERY = defineQuery(
+  `*[_type == "aboutPage" && !(_id in path("drafts.**"))][0]{
+    links[]{ _key, label, href, passwordProtected, "pdfUrl": pdf.asset->url, "pdfMime": pdf.asset->mimeType },
+    cvPassword,
+    resumePassword
+  }`,
+);
+
+// Server-only (/api/file) — one Teaching item: its file and password.
+export const TEACHING_FILE_QUERY = defineQuery(
+  `*[_type == "teachingPage" && !(_id in path("drafts.**"))][0].materials[_key == $key][0]{
+    _key, label, href, passwordProtected, password, "pdfUrl": pdf.asset->url, "pdfMime": pdf.asset->mimeType
+  }`,
 );
 
 // "What people are saying" testimonials, ordered — powers the About modal.

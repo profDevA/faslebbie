@@ -4,9 +4,9 @@ import WorkBody from "@/components/WorkBody";
 import { pageMetadataFromSanity } from "@/lib/pageMetadata";
 import { loadTestimonials } from "@/lib/testimonials";
 import {
-  getAllStudies,
   getCategories,
   getSiteSettings,
+  getStudyCards,
   getWorkPage,
 } from "@/sanity/fetch";
 
@@ -29,7 +29,7 @@ export default async function CaseStudiesPage({
 }) {
   const { view: viewFromUrl } = await searchParams;
   const [projects, categories, config, testimonials] = await Promise.all([
-    getAllStudies(),
+    getStudyCards(),
     getCategories(),
     getWorkPage(),
     loadTestimonials(),

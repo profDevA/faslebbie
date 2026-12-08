@@ -18,6 +18,7 @@ import {
   RESEARCH_PAGE_QUERY,
   SITE_SETTINGS_QUERY,
   SITEMAP_STUDIES_QUERY,
+  STUDY_CARDS_QUERY,
   STUDY_SLUGS_QUERY,
   TEACHING_PAGE_QUERY,
   TESTIMONIALS_QUERY,
@@ -35,6 +36,7 @@ import type {
   SanityTeachingPage,
   SanityTestimonial,
   Study,
+  StudyCard,
   WorkPageConfig,
 } from "./types";
 
@@ -77,6 +79,14 @@ export async function getAllStudies(): Promise<Study[]> {
   const rows =
     (await safeSanityFetch<Study[]>(ALL_STUDIES_QUERY, {}, studyOptions)) ?? [];
   return rows.map(normalizeStudy);
+}
+
+/** Card fields only (no sections / SEO) — the /work wall and .txt links.
+ *  Was getAllStudies(): 512 of the page's 581 KB payload (speed fix E, Dec 7). */
+export async function getStudyCards(): Promise<StudyCard[]> {
+  const rows =
+    (await safeSanityFetch<StudyCard[]>(STUDY_CARDS_QUERY, {}, studyOptions)) ?? [];
+  return rows.map((row) => resolveSanityImages(row));
 }
 
 export async function getCategories(): Promise<string[]> {

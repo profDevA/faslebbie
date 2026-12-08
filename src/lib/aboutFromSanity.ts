@@ -2,7 +2,12 @@ import { stripExpansionKeywordPrefix } from '@/lib/aboutExpansionNormalize'
 import type { PortableTextBlock } from '@portabletext/types'
 import type { SanityAboutPage } from '@/sanity/types'
 import { aboutLogos, type AboutToken } from '@/lib/content'
-import type { AboutLockedLink, AccessScope } from '@/lib/access'
+import type { AccessScope } from '@/lib/access'
+import {
+  aboutFileHref,
+  aboutLinkLocked,
+  lockedLinkFor,
+} from '@/lib/protectedFiles'
 
 export interface AboutLink {
   label: string
@@ -12,13 +17,6 @@ export interface AboutLink {
   access?: AccessScope
 }
 
-/** Which About link a "CV password" / "Resume password" belongs to (by label). */
-function lockedLinkFor(label: string): AboutLockedLink | null {
-  const l = label.trim()
-  if (/^cv$/i.test(l)) return 'cv'
-  if (/^r[eé]sum[eé]$/i.test(l)) return 'resume'
-  return null
-}
 
 export interface AboutContentData {
   headline: string
@@ -131,20 +129,32 @@ export function aboutFromSanity(
 
   const links: AboutLink[] = []
   for (const l of data.links ?? []) {
-    let href = (l.pdfUrl || l.href || '').trim()
-    if (!l.label || !href) continue
-    if (
-      !/^[a-z][a-z0-9+.-]*:/i.test(href) &&
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(href)
-    ) {
-      href = `mailto:${href}`
-    }
-    const lockedDefault = /^(cv|resume)$/i.test(l.label.trim())
+    if (!l.label) continue
+    const locked = aboutLinkLocked(l.label, l.passwordProtected)
     const lockedLink = lockedLinkFor(l.label)
+    const fileId = lockedLink ?? l._key ?? ''
+    let href: string
+    if (locked || (l.hasPdf && !l.pdfUrl)) {
+      // D3 (Dec 7): a locked link's real address (PDF or Studio URL) stays on
+      // the server; /api/file/about/<cv|resume|_key> checks the unlock cookie
+      // and serves it. An unset switch on a non-CV link with a PDF lands here
+      // too (the query only sends the PDF address when the switch is off) —
+      // the route sees it isn't locked and redirects straight to the file.
+      href = (l.hasPdf || l.href?.trim()) && fileId ? aboutFileHref(fileId) : ''
+    } else {
+      href = (l.pdfUrl || l.href || '').trim()
+      if (
+        !/^[a-z][a-z0-9+.-]*:/i.test(href) &&
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(href)
+      ) {
+        href = `mailto:${href}`
+      }
+    }
+    if (!href) continue
     links.push({
       label: l.label,
       href,
-      passwordProtected: l.passwordProtected ?? lockedDefault,
+      passwordProtected: locked,
       access: lockedLink
         ? {
             link: lockedLink,

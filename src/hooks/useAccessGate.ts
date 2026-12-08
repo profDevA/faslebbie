@@ -19,11 +19,16 @@ export function useAccessGate() {
     setUnlocked(readAccessUnlocked());
   }, []);
 
+  /**
+   * `force` = show the dialog even if this tab's flag says unlocked — the
+   * file route said the unlock cookie is missing or old (D3, Dec 7). Case
+   * studies never pass it.
+   */
   const requestAccess = useCallback(
-    (action: () => void, scope?: AccessScope) => {
-      const open = scope?.own
-        ? readAccessUnlocked(scope)
-        : unlocked || readAccessUnlocked();
+    (action: () => void, scope?: AccessScope, force = false) => {
+      const open =
+        !force &&
+        (scope?.own ? readAccessUnlocked(scope) : unlocked || readAccessUnlocked());
       if (open) {
         if (!scope?.own) setUnlocked(true);
         action();

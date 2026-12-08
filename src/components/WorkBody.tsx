@@ -8,13 +8,14 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useRouter } from "next/navigation";
 import { type Testimonial, type WorkToken } from "@/lib/content";
 import { workFromSanity } from "@/lib/workFromSanity";
 import { PopupTrigger } from "@/components/InlineToken";
 import TestimonialsFooterLink from "@/components/TestimonialsFooterLink";
-import type { Study, WorkPageConfig } from "@/sanity/types";
+import type { StudyCard, WorkPageConfig } from "@/sanity/types";
 import { isGifUrl } from "@/sanity/image";
 import { LISTING_GRID, LISTING_SHELL, STICKY_UNDER_NAV } from "@/lib/navLayout";
 import {
@@ -67,7 +68,29 @@ const WALL_MENU_W_MOBILE = WALL_MENU_INNER_W_MOBILE + 20;
 // Closed state widens the centre gutter for the vertical "FILTER WORK" tab.
 const WALL_TAB_LANE = 24;
 
-type WorkProject = Study;
+type WorkProject = StudyCard;
+
+// Wall layout from the screen width. The server can't know it, so it (and the
+// hydration render) use "ssr" = the phone layout; right after hydration React
+// switches to "wide" / "narrow". Was a useState read from window, so at 1440 the
+// first client render (4 columns) didn't match the server HTML (2 columns) and
+// every card, video included, was built twice (speed fix D, Dec 7).
+type WallLayout = "ssr" | "wide" | "narrow";
+const WIDE_QUERY = "(min-width: 1024px)";
+function subscribeWide(onChange: () => void) {
+  const mq = window.matchMedia(WIDE_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+const wideSnapshot = (): WallLayout =>
+  window.matchMedia(WIDE_QUERY).matches ? "wide" : "narrow";
+const serverWideSnapshot = (): WallLayout => "ssr";
+
+// Card videos load only near the view and play only in view (speed fix B,
+// Dec 7: all 14 card motions, ~346 MB, used to download on page load). Each
+// column clips its own cards, so the column is the observer root; the margin
+// = how far beyond the column's visible height a video starts loading.
+const WALL_VIDEO_NEAR_MARGIN = "100% 0px";
 
 function matchesFilter(project: WorkProject, filter: Filter) {
   return filter === "All" || project.categories.includes(filter);
@@ -79,7 +102,12 @@ const CARD_IMAGE_MAX = 1200;
 const CARD_IMAGE_SRCSET = [480, 960, CARD_IMAGE_MAX] as const;
 const CARD_IMAGE_SIZES = "(min-width: 1024px) 22vw, 46vw";
 
-function cardImage(url: string | undefined) {
+function cardImage(
+  url: string | undefined,
+  /** Poster of a card video: a GIF goes through the CDN too, which keeps
+   *  only its first frame (Coral's raw GIF poster was 19.3 MB; fix C, Dec 7). */
+  { flattenGif = false }: { flattenGif?: boolean } = {},
+) {
   if (!url) {
     return {
       src: undefined,
@@ -93,8 +121,10 @@ function cardImage(url: string | undefined) {
   const w = m ? Number(m[1]) : undefined;
   const h = m ? Number(m[2]) : undefined;
 
-  // Sanity transforms flatten GIFs to their first frame — serve motion thumbs as-is.
-  if (!url.includes("cdn.sanity.io") || isGifUrl(url) || isGifUrl(pathForDims)) {
+  // Sanity transforms flatten GIFs to their first frame — serve motion thumbs
+  // as-is, unless the GIF is only the poster of a card video.
+  const gif = isGifUrl(url) || isGifUrl(pathForDims);
+  if (!url.includes("cdn.sanity.io") || (gif && !flattenGif)) {
     return {
       src: isGifUrl(pathForDims) ? pathForDims : url,
       w,
@@ -146,7 +176,7 @@ export default function WorkBody({
   testimonials = [],
   viewFromUrl = null,
 }: {
-  projects: Study[];
+  projects: StudyCard[];
   categories: string[];
   config?: WorkPageConfig | null;
   testimonials?: Testimonial[];
@@ -182,11 +212,14 @@ export default function WorkBody({
   const [appliedFilter, setAppliedFilter] = useState<Filter>("All");
   const [pendingFilter, setPendingFilter] = useState<Filter>("All");
   const [filterOpen, setFilterOpen] = useState(false);
-  const [wide, setWide] = useState(() =>
-    typeof window !== "undefined"
-      ? window.matchMedia("(min-width: 1024px)").matches
-      : false,
+  const layout = useSyncExternalStore(
+    subscribeWide,
+    wideSnapshot,
+    serverWideSnapshot,
   );
+  const wide = layout === "wide";
+  // False only for the server HTML + the hydration render (phone layout).
+  const layoutKnown = layout !== "ssr";
   const gridRef = useRef<HTMLDivElement>(null);
   // `.img` wall auto/manual scroll: one shared offset drives column tracks
   // (via refs, mutated in rAF for perf — no re-render per frame).
@@ -196,14 +229,6 @@ export default function WorkBody({
   /** When set, ease wallOffset toward this value (filter scroll-to-top). */
   const wallScrollTarget = useRef<number | null>(null);
   const [popsNonce, setPopsNonce] = useState(0);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
-    const sync = () => setWide(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
-  }, []);
 
   // Auto-drift + wheel-driven manual scroll for the `.img` wall (mobile + desktop).
   // Finite: clamped to [0, maxOffset] so columns stop at the end (Israel 07/04).
@@ -645,7 +670,12 @@ export default function WorkBody({
             ref={wallWinRef}
             className={`relative w-full overflow-hidden ${wallHeight}`}
           >
-            <div className="flex h-full w-full gap-2 px-2 lg:gap-5 lg:px-6">
+            {/* Desktop: the server HTML is the 2-column phone wall, so it stays
+                hidden from 1024 until the 4 columns are built, then fades in
+                (no 2 → 4 jump). Phones see it at once (speed fix D, Dec 7). */}
+            <div
+              className={`flex h-full w-full gap-2 px-2 transition-opacity duration-300 motion-reduce:transition-none lg:gap-5 lg:px-6${layoutKnown ? "" : " lg:opacity-0"}`}
+            >
               <div
                 className="flex min-w-0 flex-1 gap-2 transition-transform duration-500 ease-out lg:gap-5"
                 style={{ transform: `translateX(-${menuShift}px)` }}
@@ -657,6 +687,7 @@ export default function WorkBody({
                     blurFilter={blurFilter}
                     popsNonce={popsNonce}
                     showMeta={wide}
+                    videosOn={layoutKnown}
                     trackRef={(el) => {
                       trackRefs.current[ci] = el;
                     }}
@@ -675,6 +706,7 @@ export default function WorkBody({
                     blurFilter={blurFilter}
                     popsNonce={popsNonce}
                     showMeta={wide}
+                    videosOn={layoutKnown}
                     trackRef={(el) => {
                       trackRefs.current[ci] = el;
                     }}
@@ -806,6 +838,7 @@ function WallColumn({
   trackRef,
   onOpen,
   showMeta = true,
+  videosOn = true,
 }: {
   col: WorkProject[];
   blurFilter: Filter;
@@ -813,6 +846,8 @@ function WallColumn({
   trackRef: (el: HTMLDivElement | null) => void;
   onOpen: (slug: string) => void;
   showMeta?: boolean;
+  /** False for the server / hydration layout: no video may load from it. */
+  videosOn?: boolean;
 }) {
   return (
     <div className="work-wall-col flex-1">
@@ -827,6 +862,7 @@ function WallColumn({
               dimmed={!matchesFilter(p, blurFilter)}
               reveal={false}
               showMeta={showMeta}
+              videosOn={videosOn}
               onOpen={() => onOpen(p.slug)}
             />
           </div>
@@ -852,6 +888,90 @@ function isVideoMotion(url?: string, mime?: string, filename?: string) {
   return !!url && isVideoUrl(url);
 }
 
+// A card video (speed fix B, Dec 7). No `src` in the HTML: it's set when the
+// card comes within WALL_VIDEO_NEAR_MARGIN of its column's view (metadata
+// only), and the video plays while any of it is in view and pauses when it
+// leaves. The poster shows meanwhile. The wall moves by transforms (drift,
+// wheel, touch), which IntersectionObserver follows; the root is the card's
+// own column because that column clips it.
+function WallVideo({
+  src,
+  poster,
+  active,
+  className,
+  label,
+}: {
+  src: string;
+  poster?: string;
+  active: boolean;
+  className?: string;
+  label: string;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || !active) return;
+    let loaded = false;
+    const load = () => {
+      if (loaded) return;
+      loaded = true;
+      v.src = src;
+    };
+    const play = () => {
+      load();
+      v.muted = true; // iOS plays inline only when muted + playsInline
+      v.play().catch(() => {});
+    };
+    if (typeof IntersectionObserver === "undefined") {
+      play();
+      return;
+    }
+    const root = v.closest<HTMLElement>(".work-wall-col");
+    const near = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          load();
+          near.disconnect();
+        }
+      },
+      { root, rootMargin: WALL_VIDEO_NEAR_MARGIN },
+    );
+    const seen = new IntersectionObserver(
+      (entries) => {
+        const last = entries[entries.length - 1];
+        if (!last) return;
+        if (last.isIntersecting) play();
+        else if (!v.paused) v.pause();
+      },
+      { root },
+    );
+    near.observe(v);
+    seen.observe(v);
+    return () => {
+      near.disconnect();
+      seen.disconnect();
+      if (loaded) {
+        // Card removed (filter remount, layout change): stop its download.
+        v.pause();
+        v.removeAttribute("src");
+        v.load();
+      }
+    };
+  }, [src, active]);
+  return (
+    <video
+      ref={ref}
+      poster={poster}
+      muted
+      loop
+      playsInline
+      preload="metadata"
+      className={className}
+      aria-label={label}
+    />
+  );
+}
+
 function ProjectCard({
   project,
   onOpen,
@@ -859,6 +979,7 @@ function ProjectCard({
   reveal = true,
   showMeta = true,
   dimmed = false,
+  videosOn = true,
 }: {
   project: WorkProject;
   onOpen: () => void;
@@ -870,6 +991,8 @@ function ProjectCard({
   showMeta?: boolean;
   /** Non-matching filter preview / applied state — blur like faslebbie.com/works. */
   dimmed?: boolean;
+  /** False for the throw-away server / hydration layout: videos never load. */
+  videosOn?: boolean;
 }) {
   const accent = project.accent?.hex ?? "#999999";
   // The wall (reveal=false) is the first paint when `.img` opens, so load its
@@ -879,9 +1002,8 @@ function ProjectCard({
   // image?"). A thumbnail uploaded later takes over automatically. Only when
   // the card has no motion either: the landscape hero sized the box and cut
   // Sakib's portrait card motions in half (Nov 23; they keep the 4:5 box).
-  const still = cardImage(
-    project.image || (project.imageMotion ? undefined : project.heroImage) || undefined,
-  );
+  const stillUrl =
+    project.image || (project.imageMotion ? undefined : project.heroImage) || undefined;
   const motionUrl = project.imageMotion;
   const motionGif = isGifMotion(
     motionUrl,
@@ -893,14 +1015,17 @@ function ProjectCard({
     project.imageMotionMime,
     project.imageMotionFilename,
   );
-  const gifSrc = motionGif
-    ? motionUrl
-    : still.src && isGifUrl(still.src)
-      ? still.src
-      : undefined;
   const videoSrc = motionVideo
     ? motionUrl
-    : still.src && isVideoUrl(still.src)
+    : stillUrl && isVideoUrl(stillUrl)
+      ? stillUrl
+      : undefined;
+  // With a video the still is only its poster (+ the filter blur layer), so a
+  // GIF still is flattened by the CDN; a GIF shown AS the card stays as-is.
+  const still = cardImage(stillUrl, { flattenGif: !!videoSrc });
+  const gifSrc = motionGif
+    ? motionUrl
+    : !videoSrc && still.src && isGifUrl(still.src)
       ? still.src
       : undefined;
   const src = gifSrc ?? (!videoSrc ? still.src : undefined);
@@ -927,16 +1052,12 @@ function ProjectCard({
           style={{ aspectRatio: w && h ? `${w} / ${h}` : "4 / 5" }}
         >
           {videoSrc ? (
-            <video
+            <WallVideo
               src={videoSrc}
               poster={still.src}
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload={reveal ? "metadata" : "auto"}
+              active={videosOn}
               className={dimmed ? "opacity-0" : "opacity-100"}
-              aria-label={project.name}
+              label={project.name}
             />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element -- design asset; GIFs must skip next/image
