@@ -1,7 +1,17 @@
 "use client";
 
+import { useMemo } from "react";
+import {
+  ListFilterFrame,
+  filterCounts,
+  matchesFirst,
+  useCategoryFilter,
+} from "@/components/CategoryFilter";
+import { BLOG_CATEGORIES } from "@/lib/blogCategories";
 import type { Publication, PublicationsData } from "@/lib/blogs";
 import { hiResUrl } from "@/sanity/image";
+
+const rowCategories = (p: Publication) => p.categories;
 
 function titleWithoutOrphan(title: string) {
   return title.replace(/\s+(\S{1,3})$/, "\u00A0$1");
@@ -35,7 +45,14 @@ function BookCoverThumb({ src, alt }: { src: string; alt: string }) {
 const ROW_GRID =
   "grid w-full max-w-[min(100%,680px)] grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 max-md:grid-cols-1 sm:gap-x-6 md:max-w-none lg:grid-cols-[minmax(0,680px)_1fr] lg:gap-x-6";
 
-function PublicationRow({ item }: { item: Publication }) {
+function PublicationRow({
+  item,
+  filterClass = "",
+}: {
+  item: Publication;
+  /** " list-filter-item[ list-filter-dim]" while the filter is on (N9). */
+  filterClass?: string;
+}) {
   const tag = item.tag?.trim();
   /** Link shown as its own line (Studio "Link text"); otherwise the row links. */
   const linked = Boolean(item.href && item.linkLabel);
@@ -98,22 +115,27 @@ function PublicationRow({ item }: { item: Publication }) {
         target="_blank"
         rel="noopener noreferrer"
         data-cursor="hover"
-        className={`group transition-opacity hover:opacity-80 ${rowClass}`}
+        className={`group transition-opacity hover:opacity-80 ${rowClass}${filterClass}`}
       >
         {inner}
       </a>
     );
   }
 
-  return <div className={rowClass}>{inner}</div>;
+  return <div className={`${rowClass}${filterClass}`}>{inner}</div>;
 }
 
 function PublicationSection({
   title,
   items,
+  active,
+  filterOn,
 }: {
   title: string;
   items: Publication[];
+  /** The filter's pick ("All" = none): its rows first, the rest dimmed. */
+  active: string;
+  filterOn: boolean;
 }) {
   if (!items.length) return null;
 
@@ -128,8 +150,14 @@ function PublicationSection({
         {title}
       </h2>
       <div className="mt-[22px] flex w-full flex-col">
-        {items.map((item, i) => (
-          <PublicationRow key={`${title}-${i}`} item={item} />
+        {matchesFirst(items, active, rowCategories).map(({ item, index, dimmed }) => (
+          <PublicationRow
+            key={`${title}-${index}`}
+            item={item}
+            filterClass={
+              filterOn ? (dimmed ? " list-filter-item list-filter-dim" : " list-filter-item") : ""
+            }
+          />
         ))}
       </div>
     </section>
@@ -147,8 +175,28 @@ export default function WordsPublications({
 }) {
   const empty =
     !publications.currentProjects.length && !publications.books.length;
+  // Filter (Fas's Dec 6 QA, N9): the Work filter over both lists, with the
+  // topics ticked in Studio; hidden until a row has one.
+  const filter = useCategoryFilter();
+  const counts = useMemo(
+    () =>
+      filterCounts(
+        [...publications.currentProjects, ...publications.books],
+        BLOG_CATEGORIES,
+        rowCategories,
+      ),
+    [publications],
+  );
+  const options = BLOG_CATEGORIES.filter((c) => counts[c] > 0);
+  const filterOn = options.length > 0;
 
   return (
+    <ListFilterFrame
+      filter={filter}
+      options={options}
+      counts={counts}
+      label="Filter Publications"
+    >
     <div className="mx-auto flex w-full max-w-[1129px] flex-col gap-14 pt-10 reckless-prose max-md:px-1 lg:gap-[57px] lg:pt-16">
       {empty ? (
         <p className="text-center text-[15px] font-normal leading-relaxed text-black/55">
@@ -159,8 +207,16 @@ export default function WordsPublications({
       <PublicationSection
         title="Articles & Papers"
         items={publications.currentProjects}
+        active={filter.active}
+        filterOn={filterOn}
       />
-      <PublicationSection title="Books" items={publications.books} />
+      <PublicationSection
+        title="Books"
+        items={publications.books}
+        active={filter.active}
+        filterOn={filterOn}
+      />
     </div>
+    </ListFilterFrame>
   );
 }

@@ -2,8 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import BlogsWatermark from "@/components/BlogsWatermark";
+import {
+  ListFilterFrame,
+  filterCounts,
+  matchesFirst,
+  useCategoryFilter,
+} from "@/components/CategoryFilter";
 import MediaBody from "@/components/MediaBody";
 import MediaPopup from "@/components/MediaPopup";
 import ViewToggle from "@/components/ViewToggle";
@@ -21,11 +27,57 @@ import { STICKY_UNDER_NAV } from "@/lib/navLayout";
 import { contentDrift, revealBlur, revealOpacity } from "@/lib/reveal";
 import { useReveal } from "@/lib/useReveal";
 import type { BlogPost, MediaFeatured, MediaItem, PublicationsData } from "@/lib/blogs";
+import { BLOG_CATEGORIES } from "@/lib/blogCategories";
 
 // ".words" is ".publications" since Nov 17 (Fas, Nov 16 evening: "change
 // words to publication"). Each tab has its own address since Dec 1 (no query
 // strings — Fas, Nov 20): /blogs, /blogs/publications, /blogs/media
 // (lib/blogsPaths.ts); old ?view= links 308 there (app/blogs/page.tsx).
+
+const postCategories = (p: BlogPost) => p.categories;
+
+/** The ".blogs" list. Filter (Fas's Dec 6 QA, N9): the Work filter with the
+ *  topics ticked in Studio ("Categories (filter)"); hidden until a post has
+ *  one. Picked posts first, the rest dimmed, as on Work. */
+function BlogsList({ posts }: { posts: BlogPost[] }) {
+  const filter = useCategoryFilter();
+  const counts = useMemo(() => filterCounts(posts, BLOG_CATEGORIES, postCategories), [posts]);
+  const options = BLOG_CATEGORIES.filter((c) => counts[c] > 0);
+  const on = options.length > 0;
+  const rows = matchesFirst(posts, filter.active, postCategories);
+  const dim = (dimmed: boolean) => (on ? (dimmed ? " list-filter-item list-filter-dim" : " list-filter-item") : "");
+  // A new order (or the chip above the list) moves the posts without a
+  // scroll: re-run the scroll fade so each post's size / fade fits its place.
+  const reordered = `${filter.active}|${filter.showChip}`;
+  useEffect(() => {
+    window.dispatchEvent(new Event("scroll"));
+  }, [reordered]);
+  return (
+    <ListFilterFrame filter={filter} options={options} counts={counts} label="Filter Blogs">
+      {/* Mobile 16:2335 — 85px stack. Desktop keeps vh rhythm. */}
+      <div className="flex w-full max-w-[700px] flex-col gap-[85px] pt-[52px] pb-[28vh] lg:gap-[12vh] lg:pt-[10vh] lg:pb-[32vh]">
+        {rows.map(({ item: post, dimmed }) => (
+          <article
+            key={post.slug}
+            data-blog-scroll-item
+            className="flex flex-col items-center origin-center text-center will-change-[transform,opacity] transition-[transform,opacity] duration-[250ms] ease-out"
+          >
+            <p className={`reckless-prose text-[14px] font-normal leading-[1.19] text-black lg:text-[18px] lg:leading-[1.15]${dim(dimmed)}`}>
+              {post.meta}
+            </p>
+            <Link
+              href={`/blogs/${encodeURIComponent(post.slug)}`}
+              data-cursor="hover"
+              className={`mt-[21px] reckless-prose text-[24px] font-normal capitalize leading-[1.5] tracking-[-0.5px] text-accent underline decoration-1 underline-offset-[6px] lg:mt-7 lg:text-[42px] lg:leading-[1.37] lg:tracking-[-1.28px]${dim(dimmed)}`}
+            >
+              {post.title}
+            </Link>
+          </article>
+        ))}
+      </div>
+    </ListFilterFrame>
+  );
+}
 
 /** The tab in the address bar (a Back-restored page can differ from the route's). */
 function tabInAddressBar(): Tab | null {
@@ -161,27 +213,7 @@ export default function BlogsBody({
             className="flex w-full flex-col items-center will-change-[opacity,filter,transform]"
           >
             {activeTab === "blogs" ? (
-              /* Mobile 16:2335 — 85px stack. Desktop keeps vh rhythm. */
-              <div className="flex w-full max-w-[700px] flex-col gap-[85px] pt-[52px] pb-[28vh] lg:gap-[12vh] lg:pt-[10vh] lg:pb-[32vh]">
-                {posts.map((post) => (
-                  <article
-                    key={post.slug}
-                    data-blog-scroll-item
-                    className="flex flex-col items-center origin-center text-center will-change-[transform,opacity] transition-[transform,opacity] duration-[250ms] ease-out"
-                  >
-                    <p className="reckless-prose text-[14px] font-normal leading-[1.19] text-black lg:text-[18px] lg:leading-[1.15]">
-                      {post.meta}
-                    </p>
-                    <Link
-                      href={`/blogs/${encodeURIComponent(post.slug)}`}
-                      data-cursor="hover"
-                      className="mt-[21px] reckless-prose text-[24px] font-normal capitalize leading-[1.5] tracking-[-0.5px] text-accent underline decoration-1 underline-offset-[6px] lg:mt-7 lg:text-[42px] lg:leading-[1.37] lg:tracking-[-1.28px]"
-                    >
-                      {post.title}
-                    </Link>
-                  </article>
-                ))}
-              </div>
+              <BlogsList posts={posts} />
             ) : activeTab === "publications" ? (
               /* Figma 2729:2736 — centered 1129px block, numbered rows. */
               <WordsPublications publications={publications} />

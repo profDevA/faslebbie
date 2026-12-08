@@ -32,6 +32,14 @@ import PasswordGate from "@/components/PasswordGate";
 import ToolStack from "@/components/ToolStack";
 import ViewToggle from "@/components/ViewToggle";
 import WorkWatermark from "@/components/WorkWatermark";
+import {
+  FILTER_ALL,
+  FilterBackdrop,
+  FilterChip,
+  FilterPanel,
+  FilterTab,
+  useCategoryFilter,
+} from "@/components/CategoryFilter";
 
 type View = "txt" | "img";
 type Filter = string;
@@ -93,7 +101,7 @@ const serverWideSnapshot = (): WallLayout => "ssr";
 const WALL_VIDEO_NEAR_MARGIN = "100% 0px";
 
 function matchesFilter(project: WorkProject, filter: Filter) {
-  return filter === "All" || project.categories.includes(filter);
+  return filter === FILTER_ALL || project.categories.includes(filter);
 }
 
 // Desktop wall columns are ~330px; 1200 covers ~3× DPR. Never request wider
@@ -208,10 +216,6 @@ export default function WorkBody({
   // on first completion so scrolling back up never replays it (Israel 07/02);
   // re-arms when toggling back to `.txt` (which scrolls to top).
   const { r, pin } = useReveal(view === "txt");
-  // Committed filter (chip + grid blur after Apply). Pending = in-panel preview.
-  const [appliedFilter, setAppliedFilter] = useState<Filter>("All");
-  const [pendingFilter, setPendingFilter] = useState<Filter>("All");
-  const [filterOpen, setFilterOpen] = useState(false);
   const layout = useSyncExternalStore(
     subscribeWide,
     wideSnapshot,
@@ -229,6 +233,19 @@ export default function WorkBody({
   /** When set, ease wallOffset toward this value (filter scroll-to-top). */
   const wallScrollTarget = useRef<number | null>(null);
   const [popsNonce, setPopsNonce] = useState(0);
+  const bumpPops = () => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    setPopsNonce((n) => n + 1);
+  };
+  // Committed filter (chip + grid blur after Apply). Pending = in-panel preview.
+  // Shared with the .blogs / .publications filter (CategoryFilter, Dec 8).
+  // A pick / close / clear that changes the order re-mounts the cards (pop-in).
+  const filter = useCategoryFilter(bumpPops);
+  const {
+    applied: appliedFilter,
+    pending: pendingFilter,
+    open: filterOpen,
+  } = filter;
 
   // Auto-drift + wheel-driven manual scroll for the `.img` wall (mobile + desktop).
   // Finite: clamped to [0, maxOffset] so columns stop at the end (Israel 07/04).
@@ -367,7 +384,7 @@ export default function WorkBody({
   }, [projects, categories]);
 
   // Preview blur while the panel is open; committed blur after Apply.
-  const blurFilter = filterOpen ? pendingFilter : appliedFilter;
+  const blurFilter = filter.active;
 
   // Round-robin: 4 columns desktop, 2 columns mobile. When filtered, matching
   // projects first then blurred non-matches (faslebbie.com/works — Fas 08/12).
@@ -375,7 +392,7 @@ export default function WorkBody({
     const n = wide ? 4 : 2;
     const cols: WorkProject[][] = Array.from({ length: n }, () => []);
     const ordered =
-      blurFilter === "All"
+      blurFilter === FILTER_ALL
         ? projects
         : [
             ...projects.filter((p) => matchesFilter(p, blurFilter)),
@@ -384,42 +401,6 @@ export default function WorkBody({
     ordered.forEach((p, i) => cols[i % n].push(p));
     return cols;
   }, [projects, wide, blurFilter]);
-
-  const bumpPops = () => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    setPopsNonce((n) => n + 1);
-  };
-
-  const selectPendingFilter = (cat: Filter) => {
-    if (cat === pendingFilter) return;
-    bumpPops();
-    setPendingFilter(cat);
-  };
-
-  const openFilter = () => {
-    setPendingFilter(appliedFilter);
-    setFilterOpen(true);
-  };
-
-  const closeFilter = () => {
-    if (pendingFilter !== appliedFilter) bumpPops();
-    setPendingFilter(appliedFilter);
-    setFilterOpen(false);
-  };
-
-  const applyFilter = () => {
-    setAppliedFilter(pendingFilter);
-    setFilterOpen(false);
-  };
-
-  const clearFilter = () => {
-    if (appliedFilter === "All" && pendingFilter === "All") return;
-    bumpPops();
-    setAppliedFilter("All");
-    setPendingFilter("All");
-  };
-
-  const showApply = filterOpen && pendingFilter !== appliedFilter;
 
   const menuShift =
     (filterOpen ? (wide ? WALL_MENU_W : WALL_MENU_W_MOBILE) : WALL_TAB_LANE) /
@@ -512,7 +493,7 @@ export default function WorkBody({
   // bottom edge stays where it was.
   const wallHeight = showToggle
     ? "h-[calc(100vh-150px)] lg:h-[calc(100vh-190px)]"
-    : appliedFilter !== "All" && !filterOpen
+    : filter.showChip
       ? "h-[calc(100vh-85px)] lg:h-[calc(100vh-115px)]"
       : "h-[calc(100vh-39px)] lg:h-[calc(100vh-115px)]";
 
@@ -622,48 +603,21 @@ export default function WorkBody({
               className="max-lg:!pt-[43px]"
             />
           )}
-          {appliedFilter !== "All" && !filterOpen && (
+          {filter.showChip && (
             // Phones / tablets: 24 px in, like the logo and the other pages
             // (was 8; D2 R13d, no Figma for the filtered state on phones).
-            <div className="relative z-10 flex items-center gap-[10px] px-6 pt-[55px] lg:pt-1">
-              <span className="font-grotesk text-[20px] tracking-[0.5px] text-black/50 lg:text-[24px]">
-                {appliedFilter}
-                <span className="ml-6 tabular-nums">{counts[appliedFilter]}</span>
-              </span>
-              <button
-                type="button"
-                data-cursor="hover"
-                onClick={clearFilter}
-                aria-label={`Clear ${appliedFilter} filter`}
-                // Phones / tablets: 40 × 40 tap area around the 12 px ✕ (responsive
-                // pass, Nov 26); the equal negative margin keeps the glyph in place.
-                className="flex size-3 shrink-0 items-center justify-center text-black transition-opacity hover:opacity-60 max-lg:-m-3.5 max-lg:box-content max-lg:p-3.5 lg:size-[18px]"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 18 18"
-                  fill="none"
-                  aria-hidden
-                  className="size-full"
-                >
-                  <path
-                    d="M0.832031 16.8324L8.83203 8.8324L16.832 0.832397M8.83203 8.8324L0.832031 0.832397L16.832 16.8324"
-                    stroke="currentColor"
-                    strokeWidth="1.66478"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </button>
-            </div>
+            <FilterChip
+              filter={filter}
+              counts={counts}
+              className="px-6 pt-[55px] lg:pt-1"
+            />
           )}
           <main
             ref={gridRef}
             // Phones: 62 px left room for the .txt / .img switch row; with the
             // switch hidden (one view off in Studio) they use the desktop 16
             // (Xian, Nov 27). Both views on: unchanged.
-            className={`relative z-10 w-full pb-0 lg:pt-4 ${appliedFilter !== "All" && !filterOpen ? "pt-5" : showToggle ? "pt-[62px]" : "max-lg:pt-4"}`}
+            className={`relative z-10 w-full pb-0 lg:pt-4 ${filter.showChip ? "pt-5" : showToggle ? "pt-[62px]" : "max-lg:pt-4"}`}
           >
           {/* Shared wall (Figma mobile 1:17564 / 1:19168 + desktop 1111:4653):
               2 cols mobile / 4 desktop. On open, left slides left and right
@@ -721,94 +675,22 @@ export default function WorkBody({
             {categories.length > 0 && (
             <div className="pointer-events-none absolute inset-0 z-20">
               {filterOpen && (
-                <button
-                  type="button"
-                  aria-label="Close filter"
-                  onClick={closeFilter}
-                  className="pointer-events-auto absolute inset-0 cursor-pointer"
-                />
+                <FilterBackdrop filter={filter} className="absolute inset-0" />
               )}
               {filterOpen ? (
-                <div
-                  className="work-filter-expand pointer-events-auto absolute left-1/2 top-[24px] flex -translate-x-1/2 flex-col items-stretch"
-                  style={{ width: menuInnerW }}
-                >
-                  <button
-                    type="button"
-                    onClick={closeFilter}
-                    data-cursor="hover"
-                    aria-label="Close filter"
-                    className="mb-[18px] hidden items-center justify-between gap-6 border-b border-black/15 pb-[14px] font-grotesk text-[13px] font-medium uppercase tracking-[0.2em] text-black/70 transition-colors hover:text-black lg:mb-[22px] lg:flex"
-                  >
-                    <span>Close</span>
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="18"
-                      height="18"
-                      viewBox="0 0 18 18"
-                      fill="none"
-                      aria-hidden
-                      className="shrink-0"
-                    >
-                      <path
-                        d="M0.832031 16.8324L8.83203 8.8324L16.832 0.832397M8.83203 8.8324L0.832031 0.832397L16.832 16.8324"
-                        stroke="currentColor"
-                        strokeWidth="1.66478"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </button>
-                  <div className="flex flex-col gap-[8px]">
-                    {(["All", ...categories] as Filter[]).map((cat) => {
-                      const active = pendingFilter === cat;
-                      const isAll = cat === "All";
-                      return (
-                        <button
-                          key={cat}
-                          type="button"
-                          data-cursor="hover"
-                          onClick={() => selectPendingFilter(cat)}
-                          className={`flex w-full items-baseline justify-between gap-6 font-grotesk font-medium transition-colors ${
-                            isAll
-                              ? "text-[16px] uppercase leading-[19.2px]"
-                              : "text-[20px] leading-[36px] tracking-[-0.225px]"
-                          } ${
-                            active
-                              ? "text-accent"
-                              : "text-black hover:text-accent"
-                          }`}
-                        >
-                          <span>{isAll ? "ALL" : cat}</span>
-                          <span className="tabular-nums">{counts[cat]}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {showApply && (
-                    <button
-                      type="button"
-                      data-cursor="hover"
-                      onClick={applyFilter}
-                      className="mx-auto mt-6 h-[37px] min-w-[175px] rounded-[35px] bg-black px-6 font-grotesk text-[14px] font-medium leading-none text-white transition-opacity hover:opacity-85 lg:mt-8 lg:h-[34px] lg:min-w-[120px] lg:rounded-[39px]"
-                    >
-                      Apply
-                    </button>
-                  )}
-                </div>
+                <FilterPanel
+                  filter={filter}
+                  options={categories}
+                  counts={counts}
+                  width={menuInnerW}
+                  className="absolute left-1/2 top-[24px] -translate-x-1/2"
+                />
               ) : (
-                <button
-                  type="button"
-                  onClick={openFilter}
-                  data-cursor="hover"
-                  aria-expanded={false}
-                  // max-lg:py-2.5: 40 px wide tap area on phones / tablets (was the
-                  // 20 px text column; centred, so the label doesn't move — Nov 26).
-                  // py, not px: Tailwind's py is padding-block, which is horizontal
-                  // in this vertical writing mode.
-                  className="pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 max-lg:py-2.5 font-grotesk text-[13px] font-medium uppercase tracking-[0.2em] text-black/70 [writing-mode:vertical-rl] transition-colors hover:text-black"
-                >
-                  Filter Work
-                </button>
+                <FilterTab
+                  label="Filter Work"
+                  onClick={filter.openPanel}
+                  className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+                />
               )}
             </div>
             )}

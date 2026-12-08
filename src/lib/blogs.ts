@@ -2,6 +2,7 @@
 // Three tabs: ".blogs" (writing list), ".words" (books + journals), ".media".
 
 import type { PortableTextBlock } from "@portabletext/types";
+import type { BlogCategory } from "@/lib/blogCategories";
 
 // Inline run inside a text block (from Sanity Portable Text marks).
 export type BlogInline = {
@@ -55,6 +56,8 @@ export type BlogPost = {
   category: string; // grouping column, e.g. "Design Muscle"
   meta: string; // small line above the title, e.g. "Design · 5 min read"
   title: string;
+  /** Studio "Categories (filter)" — the .blogs filter (Dec 8, N9). */
+  categories?: BlogCategory[];
   // Modal (cover slide + maroon caption panel):
   kicker: string; // e.g. "Design · 5 Min Read"
   description: string;
@@ -110,6 +113,8 @@ export type Publication = {
   /** Red link under the tag line ("Read publication"); needs href. */
   linkLabel?: string;
   cover?: string;
+  /** Studio "Categories (filter)" — the .publications filter (Dec 8, N9). */
+  categories?: BlogCategory[];
 };
 
 export type PublicationsData = {

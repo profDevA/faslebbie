@@ -1,4 +1,5 @@
 import { defineField, defineType } from 'sanity'
+import { BLOG_CATEGORIES } from '../../../src/lib/blogCategories'
 
 /** Books / journals / current projects (.words tab). */
 export const publicationItem = defineType({
@@ -18,6 +19,15 @@ export const publicationItem = defineType({
       type: 'string',
       description:
         'Italic line under the title, e.g. "Initiative", "Journal · Transition Design", "Panel · Carnegie Mellon University". Leave empty for Books rows.',
+    }),
+    defineField({
+      name: 'categories',
+      title: 'Categories (filter)',
+      type: 'array',
+      of: [{ type: 'string' }],
+      options: { list: BLOG_CATEGORIES.map(c => ({ title: c, value: c })), layout: 'grid' },
+      description:
+        'Topics for the filter on .publications (Fas, Dec 6 QA). Tick one or more. The filter shows once any row (Articles & Papers or Books) has one.',
     }),
     defineField({
       name: 'year',

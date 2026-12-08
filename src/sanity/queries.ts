@@ -398,7 +398,7 @@ export const TESTIMONIALS_QUERY = defineQuery(`*[_type == "testimonial"] | order
 // PortableText drops it ("Unknown block type") — Ade, Dec 1: inline blog
 // images never showed. "url" resolves to a CDN URL string.
 export const BLOGS_PAGE_QUERY = defineQuery(`*[_type == "blogsPage"][0]{
-  posts[]{ slug, category, meta, title, kicker, description, body[]{
+  posts[]{ slug, category, meta, title, categories, kicker, description, body[]{
     _type == "image" => { _type, _key, alt, "url": @${img} },
     _type != "image" => {
       ...,
@@ -427,8 +427,8 @@ export const BLOGS_PAGE_QUERY = defineQuery(`*[_type == "blogsPage"][0]{
       }
     }
   }, url, publishedAt, authorName, "authorAvatar": authorAvatar${img}, coverBg, panelBg, panelText, "cover": cover${img} },
-  currentProjects[]{ title, tag, year, href, linkLabel, "cover": cover${img} },
-  books[]{ title, tag, year, href, linkLabel, "cover": cover${img} },
+  currentProjects[]{ title, tag, year, href, linkLabel, "cover": cover${img}, categories },
+  books[]{ title, tag, year, href, linkLabel, "cover": cover${img}, categories },
   journals[]{ title, tag, year, href, linkLabel, "cover": cover${img} },
   mediaFeatured{
     title, listingBlurb, tag, comingSoonTitle, comingSoonBody,

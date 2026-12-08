@@ -695,6 +695,8 @@ export interface SanityBlogPostItem {
   category?: string;
   meta?: string;
   title?: string;
+  /** "Categories (filter)": "Design" | "Extractives" | "Research" (Dec 8). */
+  categories?: string[] | null;
   kicker?: string;
   description?: string;
   body?: PortableTextBlock[];
@@ -732,6 +734,8 @@ export interface SanityPublicationItem {
   href?: string;
   linkLabel?: string;
   cover?: string;
+  /** "Categories (filter)": "Design" | "Extractives" | "Research" (Dec 8). */
+  categories?: string[] | null;
 }
 
 export interface SanityMediaFeatured {

@@ -1,4 +1,5 @@
 import { defineField, defineType } from "sanity";
+import { BLOG_CATEGORIES } from "../../../src/lib/blogCategories";
 
 // One blog post for Blogs & Media. Opens in a modal with cover and body.
 export const blogPostItem = defineType({
@@ -40,6 +41,15 @@ export const blogPostItem = defineType({
       title: "Title",
       type: "string",
       validation: (r) => r.required(),
+    }),
+    defineField({
+      name: "categories",
+      title: "Categories (filter)",
+      type: "array",
+      of: [{ type: "string" }],
+      options: { list: BLOG_CATEGORIES.map((c) => ({ title: c, value: c })), layout: "grid" },
+      description:
+        "Topics for the filter on .blogs (Fas, Dec 6 QA). Tick one or more. The filter shows once any post has one, and only offers topics that have a post.",
     }),
     defineField({
       name: "kicker",

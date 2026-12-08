@@ -1,4 +1,5 @@
 import type { SanityBlogsPage, SanityPublicationItem } from "@/sanity/types";
+import { blogCategoriesFrom } from "@/lib/blogCategories";
 import type {
   BlogPost,
   MediaFeatured,
@@ -32,6 +33,7 @@ function mapPublications(
       href: p.href?.trim() || undefined,
       linkLabel: p.linkLabel?.trim() || undefined,
       cover: p.cover?.trim() || undefined,
+      categories: blogCategoriesFrom(p.categories),
     }))
     .filter((p) => p.title);
 }
@@ -54,6 +56,7 @@ export function blogsFromSanity(
     category: p.category ?? "Design Muscle",
     meta: p.meta ?? "",
     title: p.title ?? "Untitled",
+    categories: blogCategoriesFrom(p.categories),
     kicker: p.kicker ?? p.meta ?? "",
     description: p.description ?? "",
     body: p.body?.length ? p.body : undefined,

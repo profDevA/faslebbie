@@ -621,6 +621,19 @@ body {
   pointer-events: none;
 }
 
+/* .blogs / .publications filter (CategoryFilter, Dec 8, N9): text rows outside
+   the picked topic blur and fade, like the Work cards outside the filter. */
+.list-filter-item {
+  transition:
+    filter 0.4s ease-in-out,
+    opacity 0.4s ease-in-out;
+}
+
+.list-filter-dim {
+  filter: blur(5px);
+  opacity: 0.45;
+}
+
 /* Filter pick / close / clear re-mounts every card (WorkBody `popsNonce`), and
    they settle up 20px. No fade from 0 and no 0.5s delay: those left the whole
    wall blank for ~1s after each pick (Fas's screen, Nov 25 call: ~6s). */
