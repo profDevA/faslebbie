@@ -27,10 +27,10 @@ export const highlightReel = defineType({
       title: "Layout",
       type: "string",
       description:
-        "Grid: six cells in a 3×2 layout (Coral). Composite: one static board image, optional separate mobile board (Experian Boost, Census). Single card: one large card cycling every frame (Memory Tubes, AR Handbook).",
+        "Grid: three highlights in one row, or six in a 3×2 layout (Coral). Composite: one static board image, optional separate mobile board (Experian Boost, Census). Single card: one large card cycling every frame (Memory Tubes, AR Handbook).",
       options: {
         list: [
-          { title: "Grid (3×2 cells)", value: "grid" },
+          { title: "Grid (3 cells in one row, or 6 in 3×2)", value: "grid" },
           { title: "Composite image (desktop + optional mobile board)", value: "composite" },
           { title: "Single rotating card", value: "single" },
         ],
@@ -69,12 +69,18 @@ export const highlightReel = defineType({
       title: "Multiple Highlights",
       type: "array",
       of: [{ type: "highlightCell" }],
+      description:
+        "Grid: add three highlights (one row) or six (3×2). Single card: the first item with a video plays as one video card; otherwise the items' images play in turn.",
       hidden: ({ parent }) => parent?.layout === "composite",
       validation: (Rule) =>
         Rule.custom((value, context) => {
           const layout = (context.parent as { layout?: string } | undefined)?.layout;
           if (layout === "composite") return true;
           if (!value?.length) return "Add at least one highlight item.";
+          // Fas, Dec 7 call: "it has to always be three or six".
+          if ((layout ?? "grid") === "grid" && value.length !== 3 && value.length !== 6) {
+            return `Fas: a grid has three or six highlights (now ${value.length}).`;
+          }
           return true;
         // Warning, not error: an empty reel shows nothing on the site, and an
         // error greyed out Publish for the whole study (Vuforia Chalk, Nov 23).
@@ -85,7 +91,7 @@ export const highlightReel = defineType({
       title: "Grid cell matte color",
       type: "color",
       initialValue: sanityColor(HIGHLIGHT_REEL_GRID_DEFAULTS.cellMatteColor),
-      description: "Background behind each thumbnail in the 3×2 grid layout.",
+      description: "Background behind each thumbnail in the grid layout.",
       options: { disableAlpha: false },
       hidden: ({ parent }) => parent?.layout !== "grid",
     }),

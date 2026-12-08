@@ -4961,6 +4961,13 @@ function HighlightReelBlock({ section: s }: { section: Of<'highlightReel'> }) {
   // Grid bands: Figma's desktop rhythm (156 / 156, title gap 50 —
   // HIGHLIGHT_REEL_BAND_DEFAULTS). Studio padding still wins when set.
   const grid = !composite && !single
+  // Fas, Dec 7 call: a grid holds three or six highlights. Three (or fewer)
+  // tiles = one desktop row, same tile size, no empty second row (Israel's
+  // 3 × 1 in the call); 4+ keep the 3 × 2 grid. Counts the tiles that render
+  // (HighlightCellView skips an item with no media).
+  const gridOneRow =
+    grid &&
+    cells.filter(c => !!highlightCellMotionSrc(c) || !!c.frames?.[0]).length <= 3
   return (
     <section
       data-cs-m="highlights"
@@ -5028,9 +5035,10 @@ function HighlightReelBlock({ section: s }: { section: Of<'highlightReel'> }) {
           </div>
           {/* Desktop grid 1226 wide, centred (margins 107 @1440 → tiles ≈ 400 with
               Studio's 14px gap, 397 with Figma's 18): Figma Final Cleanup Coral
-              25:24281, Census 261:47859 (was the band's 48px gutter, tiles 439). */}
+              25:24281, Census 261:47859 (was the band's 48px gutter, tiles 439).
+              Three tiles → one row (gridOneRow). */}
           <div
-            className="mx-auto hidden w-full grid-cols-3 grid-flow-row grid-rows-2 lg:grid lg:max-w-[85.17vw] xl:gap-[1vw]"
+            className={`mx-auto hidden w-full grid-cols-3 grid-flow-row ${gridOneRow ? 'grid-rows-1' : 'grid-rows-2'} lg:grid lg:max-w-[85.17vw] xl:gap-[1vw]`}
             style={{ gap: gridGap }}
           >
             {cells.map((c, i) => (
